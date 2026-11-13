@@ -1024,6 +1024,268 @@ class AppState:
         new_text = FRLIB.format_pool(text, name, members)
         return self._frontier_write(FRLIB.POOLS_FILE, name, new_text, "pools")
 
+    # ------------------------------------------------------ 普通训练家
+    TRAINER_CONST_H = "include/constants/trainers.h"
+    TRAINER_AI_H = "include/constants/battle_ai.h"
+    TRAINER_CLASS_SRC = "src/battle_main.c"
+
+    def _trainers_cached(self):
+        import trainers as TR
+        path = os.path.join(self.project, TR.PARTY_FILE)
+        stat = os.stat(path)
+        key = (stat.st_mtime_ns, stat.st_size)
+        hit = getattr(self, "_trainers_cache", None)
+        if hit and hit[0] == key:
+            return hit[1], hit[2], hit[3]
+        with open(path, "rb") as fh:
+            text = fh.read().decode("utf-8")
+        blocks = TR.read_trainers(text)
+        self._trainers_cache = (key, text, blocks, path)
+        return text, blocks, path
+
+    def _read_project_text(self, rel: str) -> str:
+        try:
+            with open(os.path.join(self.project, rel), "rb") as fh:
+                return fh.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
+
+    def trainer_refs(self) -> dict:
+        cached = getattr(self, "_trainer_refs_cache", None)
+        if cached is not None:
+            return cached
+        class_cn = {}
+        for sym, cn in re.findall(
+                r'\[(TRAINER_CLASS_[A-Z0-9_]+)\]\s*=\s*\{\s*_\(\s*"([^"]*)"\s*\)',
+                self._read_project_text(self.TRAINER_CLASS_SRC)):
+            class_cn.setdefault(sym, cn)
+        const_text = self._read_project_text(self.TRAINER_CONST_H)
+
+        def symbols(prefix):
+            seen, out = set(), []
+            for sym in re.findall(r'\b(%s_[A-Z0-9_]+)\b' % prefix, const_text):
+                if sym not in seen:
+                    seen.add(sym)
+                    out.append(sym)
+            return out
+
+        classes = [{"v": sym, "label": "%s（%s）" % (class_cn.get(sym, sym),
+                                                    sym.replace("TRAINER_CLASS_", ""))}
+                   for sym in symbols("TRAINER_CLASS")]
+        pics = [{"v": sym, "label": sym.replace("TRAINER_PIC_", "")}
+                for sym in symbols("TRAINER_PIC")]
+        music = [{"v": sym, "label": sym.replace("TRAINER_ENCOUNTER_MUSIC_", "")}
+                 for sym in symbols("TRAINER_ENCOUNTER_MUSIC")]
+        ai_text = self._read_project_text(self.TRAINER_AI_H)
+        ai_flags = []
+        seen = set()
+        for sym in re.findall(r'#define\s+(AI_FLAG_[A-Z0-9_]+)\b', ai_text):
+            if sym not in seen:
+                seen.add(sym)
+                ai_flags.append({"v": sym, "label": sym.replace("AI_FLAG_", "")})
+        refs = {"classes": classes, "pics": pics, "music": music, "ai": ai_flags}
+        self._trainer_refs_cache = refs
+        return refs
+
+    def trainers_state(self) -> dict:
+        import trainers as TR
+        _, blocks, _ = self._trainers_cached()
+        refs = self.trainer_refs()
+        class_cn = {x["v"]: x["label"] for x in refs["classes"]}
+        out = []
+        for b in blocks:
+            view = TR.trainer_view(b)
+            name = view["props"].get("Name", "")
+            out.append({
+                "symbol": b["symbol"], "name": name,
+                "count": len(view["mons"]),
+                "class": view["props"].get("Class", ""),
+                "classLabel": class_cn.get(view["props"].get("Class", ""), ""),
+                "pic": view["props"].get("Pic", ""),
+                "ai": view["props"].get("AI", ""),
+                "readonly": not view["editable"],
+            })
+        return {"trainers": out, "refs": refs}
+
+    def trainer_doc(self, symbol: str) -> dict:
+        import trainers as TR
+        _, blocks, path = self._trainers_cached()
+        b = next((x for x in blocks if x["symbol"] == symbol), None)
+        if b is None:
+            raise NativeError("找不到训练家 %s" % symbol)
+        view = TR.trainer_view(b)
+        view["file"] = os.path.relpath(path, self.project)
+        return view
+
+    def save_trainer(self, symbol: str, props: dict, mons: list) -> dict:
+        import trainers as TR
+        text, blocks, path = self._trainers_cached()
+        block = next((x for x in blocks if x["symbol"] == symbol), None)
+        if block is None:
+            raise NativeError("找不到训练家 %s" % symbol)
+        refs = self.trainer_refs()
+        class_set = {x["v"] for x in refs["classes"]}
+        pic_set = {x["v"] for x in refs["pics"]}
+        music_set = {x["v"] for x in refs["music"]}
+        ai_set = {x["v"] for x in refs["ai"]}
+        item_set = {x["s"] for x in self.refs().get("items", [])}
+        species_set = {x["symbol"] for x in self.catalog()}
+        move_set = {x["s"] for x in self.refs().get("moves", [])}
+
+        clean = {}
+        for key, value in (props or {}).items():
+            if key not in TR.TRAINER_KEYS:
+                raise NativeError("不支持的训练家字段: %s" % key)
+            text_value = str(value or "").strip()
+            if "\n" in text_value:
+                raise NativeError("%s 里不能有换行" % key)
+            if key in ("Class", "Pic", "Music") and text_value:
+                text_value = TR.to_const(text_value, {"Class": "TRAINER_CLASS",
+                                                      "Pic": "TRAINER_PIC",
+                                                      "Music": "TRAINER_ENCOUNTER_MUSIC"}[key])
+            if key == "Name":
+                if not text_value:
+                    raise NativeError("名字不能为空")
+                if len(text_value) > 10:
+                    raise NativeError("名字最长 10 个字符（游戏内限制）")
+            elif key == "Class" and text_value not in class_set:
+                raise NativeError("未知职业: %s" % text_value)
+            elif key == "Pic" and text_value not in pic_set:
+                raise NativeError("未知训练家图片: %s" % text_value)
+            elif key == "Music" and text_value not in music_set:
+                raise NativeError("未知战斗音乐: %s" % text_value)
+            elif key == "Gender" and text_value not in ("Male", "Female"):
+                raise NativeError("性别只能是 Male / Female")
+            elif key == "Double Battle" and text_value not in ("Yes", "No"):
+                raise NativeError("Double Battle 只能是 Yes / No")
+            elif key == "AI":
+                flags = [TR.to_const(x, "AI_FLAG") for x in text_value.split("/") if x.strip()]
+                for flag in flags:
+                    if flag not in ai_set:
+                        raise NativeError("未知 AI 标记: %s" % flag)
+                text_value = " / ".join(flags)
+            elif key == "Items":
+                items = [TR.to_const(x, "ITEM") for x in text_value.split("/") if x.strip()]
+                if len(items) > 4:
+                    raise NativeError("携带道具最多 4 个")
+                for it in items:
+                    if it not in item_set:
+                        raise NativeError("未知道具: %s" % it)
+                text_value = " / ".join(items)
+            clean[key] = text_value
+
+        if not isinstance(mons, list) or not mons:
+            raise NativeError("队伍至少要保留 1 只宝可梦")
+        if len(mons) > 6:
+            raise NativeError("队伍最多 6 只")
+        from trainers import STAT_ORDER
+        cleaned_mons = []
+        for i, mon in enumerate(mons, 1):
+            species = TR.to_const(str(mon.get("species") or ""), "SPECIES")
+            if species not in species_set:
+                raise NativeError("第 %d 只: 未知物种 %s" % (i, species))
+            level = mon.get("level")
+            if level in (None, ""):
+                level = 100
+            try:
+                level = int(level)
+            except (TypeError, ValueError):
+                raise NativeError("第 %d 只: 等级必须是整数" % i)
+            if not 1 <= level <= 100:
+                raise NativeError("第 %d 只: 等级必须在 1..100" % i)
+            def _stats(values, cap):
+                if values in (None, "", []):
+                    return None
+                if len(values) != 6:
+                    raise NativeError("第 %d 只: 六项数值要写全" % i)
+                out = []
+                for v in values:
+                    try:
+                        v = int(v)
+                    except (TypeError, ValueError):
+                        raise NativeError("第 %d 只: 数值必须是整数" % i)
+                    if not 0 <= v <= cap:
+                        raise NativeError("第 %d 只: 数值超出 0..%d" % (i, cap))
+                    out.append(v)
+                return out
+            moves = [TR.to_const(m, "MOVE") for m in (mon.get("moves") or []) if str(m).strip()]
+            if len(moves) > 4:
+                raise NativeError("第 %d 只: 招式最多 4 个" % i)
+            for mv in moves:
+                if mv not in move_set:
+                    raise NativeError("第 %d 只: 未知招式 %s" % (i, mv))
+            for key in ("ability", "nature", "ball", "shiny", "happiness"):
+                val = str(mon.get(key) or "").strip()
+                if key == "ability" and val:
+                    val = TR.to_const(val, "ABILITY")
+                if key == "nature" and val:
+                    val = TR.to_const(val, "NATURE")
+                if key == "ball" and val:
+                    val = TR.to_const(val, "BALL")
+                if key == "ability" and val and val not in {x["s"] for x in self.refs().get("abilities", [])}:
+                    raise NativeError("第 %d 只: 未知特性 %s" % (i, val))
+                if key == "nature" and val and not re.match(r'^NATURE_[A-Z0-9_]+$', val):
+                    raise NativeError("第 %d 只: 性格格式不对" % i)
+                if key == "ball" and val and not re.match(r'^BALL_[A-Z0-9_]+$', val):
+                    raise NativeError("第 %d 只: 球种格式不对" % i)
+            cleaned_mons.append({
+                "species": species,
+                "nickname": str(mon.get("nickname") or "").strip(),
+                "gender": str(mon.get("gender") or "").strip(),
+                "item": TR.to_const(str(mon.get("item") or ""), "ITEM"),
+                "level": level,
+                "ivs": _stats(mon.get("ivs"), 31),
+                "evs": _stats(mon.get("evs"), 255),
+                "ability": TR.to_const(str(mon.get("ability") or ""), "ABILITY"),
+                "nature": TR.to_const(str(mon.get("nature") or ""), "NATURE"),
+                "ball": TR.to_const(str(mon.get("ball") or ""), "BALL"),
+                "shiny": str(mon.get("shiny") or "").strip(),
+                "happiness": str(mon.get("happiness") or "").strip(),
+                "moves": moves,
+            })
+
+        new_text = TR.apply_trainer(text, symbol, clean, cleaned_mons)
+        if new_text == text:
+            return {"ok": True, "skipped": True, "message": "没有改动"}
+        self._trainer_guard(text, new_text, symbol)
+        snap = safety.Snapshot(self.project, files=[path])
+        try:
+            tmp = path + ".ued.tmp"
+            with open(tmp, "wb") as fh:
+                fh.write(new_text.encode("utf-8"))
+            os.replace(tmp, path)
+        except Exception as exc:
+            restored = snap.restore()
+            if restored:
+                raise NativeError("%s（已回滚 %d 个文件）" % (exc, restored))
+            raise NativeError(str(exc))
+        self._trainers_cache = None
+        baks = self._sweep_baks(snap)
+        backup = snap.persist(self.history_dir)
+        self._prune_history()
+        return {"ok": True, "symbol": symbol, "cleanedBaks": baks,
+                "changedFiles": [os.path.relpath(path, self.project)],
+                "backup": os.path.basename(backup), "warnings": []}
+
+    def _trainer_guard(self, old_text: str, new_text: str, symbol: str):
+        import trainers as TR
+        old_blocks = TR.read_trainers(old_text)
+        new_blocks = TR.read_trainers(new_text)
+        old_map = {b["symbol"]: b for b in old_blocks}
+        new_map = {b["symbol"]: b for b in new_blocks}
+        if list(old_map) != list(new_map):
+            raise NativeError("训练家列表发生变化，已中止")
+        for sym, old_block in old_map.items():
+            if sym == symbol:
+                continue
+            if TR.trainer_view(old_block) != TR.trainer_view(new_map[sym]):
+                raise NativeError("改动波及了其它训练家 %s，已中止" % sym)
+        target = new_map.get(symbol)
+        if target is None:
+            raise NativeError("改动后找不到 %s，已中止" % symbol)
+        if target["unknown"]:
+            raise NativeError("改动后的 %s 里有无法解析的行，已中止" % symbol)
+
     def check(self) -> dict:
         with STATE_LOCK:
             return safety.health_check(self.project)
@@ -1188,6 +1450,13 @@ class Handler(BaseHTTPRequestHandler):
             if not name:
                 return self._error("缺少 name")
             return self._json({"ok": True, "pool": STATE.frontier_pool(name)})
+        if path == "/api/trainers/state":
+            return self._json({"ok": True, "trainers": STATE.trainers_state()})
+        if path == "/api/trainer":
+            symbol = (query.get("symbol") or [""])[0]
+            if not symbol:
+                return self._error("缺少 symbol")
+            return self._json({"ok": True, "trainer": STATE.trainer_doc(symbol)})
         if path == "/api/backups":
             return self._json({"ok": True, "backups": STATE.backups()})
         return self._error("未知接口 %s" % path, 404)
@@ -1227,6 +1496,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(STATE.save_frontier_pool(
                     ident, body.get("members") or []))
             return self._error("未知 kind %s" % kind)
+        if path == "/api/trainer/save":
+            symbol = body.get("symbol") or ""
+            if not symbol:
+                return self._error("缺少 symbol")
+            return self._json(STATE.save_trainer(
+                symbol, body.get("props") or {}, body.get("mons") or []))
         if path == "/api/frontier/add":
             return self._json(STATE.add_frontier_mon(body))
         if path == "/api/check":

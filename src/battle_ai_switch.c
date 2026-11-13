@@ -274,7 +274,7 @@ bool32 IsSwitchinTSpikesAffected(enum BattlerId battler)
     enum Ability ability = gAiLogicData->abilities[battler];
     enum HoldEffect heldItemEffect = gAiLogicData->holdEffects[battler];
     enum BattlerId opposingBattler = GetOppositeBattler(battler);
-    bool32 ignoreItem = ((gFieldStatuses & STATUS_FIELD_MAGIC_ROOM) || ability == ABILITY_KLUTZ);
+    bool32 ignoreItem = ((gFieldStatuses & STATUS_FIELD_MAGIC_ROOM) || ability == ABILITY_KLUTZ || AI_IsUnnerveOnOpposingSide(battler));
     if (gBattleMons[battler].status1 & STATUS1_ANY)
         return FALSE;
     if (IS_BATTLER_ANY_TYPE(battler, TYPE_POISON, TYPE_STEEL))
@@ -1594,7 +1594,7 @@ static u32 GetSwitchinSingleUseItemHealing(enum BattlerId battler, enum BattlerI
     // Check if we're at a single use healing item threshold
     if (currentHP <= 0
      || gAiLogicData->abilities[battler] == ABILITY_KLUTZ
-     || (gAiLogicData->abilities[opposingBattler] == ABILITY_UNNERVE && GetItemPocket(aiItem) == POCKET_BERRIES))
+     || AI_IsUnnerveOnOpposingSide(battler))
         return itemHeal;
 
     switch (GetItemHoldEffect(aiItem))
@@ -1639,7 +1639,7 @@ static u32 GetSwitchinHazardsDamage(enum BattlerId battler)
 
     // Check ways mon might avoid all hazards
     if (ability != ABILITY_MAGIC_GUARD || (heldItemEffect == HOLD_EFFECT_HEAVY_DUTY_BOOTS &&
-        !((gFieldStatuses & STATUS_FIELD_MAGIC_ROOM) || ability == ABILITY_KLUTZ)))
+        !((gFieldStatuses & STATUS_FIELD_MAGIC_ROOM) || ability == ABILITY_KLUTZ || AI_IsUnnerveOnOpposingSide(battler))))
     {
         // Stealth Rock
         if (IsHazardOnSide(side, HAZARDS_STEALTH_ROCK) && heldItemEffect != HOLD_EFFECT_HEAVY_DUTY_BOOTS)

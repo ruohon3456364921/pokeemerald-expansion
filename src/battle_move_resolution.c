@@ -322,6 +322,34 @@ static enum CancelerResult CancelerFlinch(struct BattleCalcValues *cv)
         }
         return CANCELER_RESULT_FAILURE;
     }
+
+    // 压迫感：只有一侧存在压迫感时，对面出招前有概率畏缩
+    if (GetBattlerAbility(cv->battlerAtk) != ABILITY_INNER_FOCUS
+     && GetActiveGimmick(cv->battlerAtk) != GIMMICK_DYNAMAX)
+    {
+        u32 selfPressure = 0;
+        u32 opposingPressure = 0;
+
+        for (u32 i = 0; i < gBattlersCount; i++)
+        {
+            if (!IsBattlerAlive(i) || GetBattlerAbility(i) != ABILITY_PRESSURE)
+                continue;
+            if (IsBattlerAlly(i, cv->battlerAtk))
+                selfPressure++;
+            else
+                opposingPressure++;
+        }
+
+        if (opposingPressure > 0 && selfPressure == 0
+         && RandomPercentage(RNG_PRESSURE, opposingPressure * 30))
+        {
+            CancelMultiTurnMoves(cv->battlerAtk);
+            gBattleMons[cv->battlerAtk].volatiles.flinched = TRUE;
+            gBattlescriptCurrInstr = BattleScript_MoveUsedFlinchedByPressure;
+            return CANCELER_RESULT_FAILURE;
+        }
+    }
+
     return CANCELER_RESULT_SUCCESS;
 }
 
@@ -1009,28 +1037,10 @@ static enum CancelerResult CancelerPPDeduction(struct BattleCalcValues *cv)
         return CANCELER_RESULT_SUCCESS;
 
     s32 ppToDeduct = 1;
-    enum MoveTarget moveTarget = GetBattlerMoveTargetType(cv->battlerAtk, cv->move);
     u32 movePosition = gCurrMovePos;
 
     if (gBattleStruct->submoveAnnouncement == SUBMOVE_SUCCESS)
         movePosition = gChosenMovePos;
-
-    if (IsSpreadMove(moveTarget)
-     || moveTarget == TARGET_ALL_BATTLERS
-     || moveTarget == TARGET_FIELD
-     || MoveForcesPressure(cv->move))
-    {
-        for (u32 i = 0; i < gBattlersCount; i++)
-        {
-            if (!IsBattlerAlly(i, cv->battlerAtk))
-                ppToDeduct += (GetBattlerAbility(i) == ABILITY_PRESSURE);
-        }
-    }
-    else if (moveTarget != TARGET_OPPONENTS_FIELD)
-    {
-        if (cv->battlerAtk != cv->battlerDef && GetBattlerAbility(cv->battlerDef) == ABILITY_PRESSURE)
-             ppToDeduct++;
-    }
 
     // For item Metronome, echoed voice
     if (cv->move != gLastResultingMoves[cv->battlerAtk] || gBattleStruct->unableToUseMove)

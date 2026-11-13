@@ -9120,9 +9120,9 @@ Tentacool
 Level: 42
 IVs: 3 HP / 3 Atk / 3 Def / 3 SpA / 3 SpD / 3 Spe
 
-Machoke
+SPECIES_SWAMPERT @ ITEM_SWAMPERTITE
 Level: 42
-IVs: 3 HP / 3 Atk / 3 Def / 3 SpA / 3 SpD / 3 Spe
+IVs: 31 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 31 Spe
 
 === TRAINER_ERNEST_5 ===
 Name: 次郎

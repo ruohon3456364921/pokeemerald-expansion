@@ -129,6 +129,7 @@ extern const u8 BattleScript_BattlerFrostbiteHealed[];
 extern const u8 BattleScript_MoveUsedIsParalyzed[];
 extern const u8 BattleScript_MoveUsedFlinched[];
 extern const u8 BattleScript_MoveUsedFlinchedAndSteadfast[];
+extern const u8 BattleScript_MoveUsedFlinchedByPressure[];
 extern const u8 BattleScript_PrintUproarOverTurns[];
 extern const u8 BattleScript_ThrashConfuses[];
 extern const u8 BattleScript_ConfusionAfterRampage[];

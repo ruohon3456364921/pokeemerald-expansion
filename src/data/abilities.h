@@ -73,23 +73,23 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_STATIC] =
     {
         .name = _("静电"),
-        .description = COMPOUND_STRING("有时会让接触的对手麻痹"),
-        .aiRating = 4,
+        .description = COMPOUND_STRING("接触或攻击时可能麻痹对手"),
+        .aiRating = 6,
     },
 
     [ABILITY_VOLT_ABSORB] =
     {
         .name = _("蓄电"),
-        .description = COMPOUND_STRING("受到电属性攻击时会回复"),
-        .aiRating = 7,
+        .description = COMPOUND_STRING("电招式攻防时回复HP"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
     [ABILITY_WATER_ABSORB] =
     {
         .name = _("储水"),
-        .description = COMPOUND_STRING("受到水属性攻击时会回复"),
-        .aiRating = 7,
+        .description = COMPOUND_STRING("水招式攻防时回复HP"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
@@ -141,8 +141,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_FLASH_FIRE] =
     {
         .name = _("引火"),
-        .description = COMPOUND_STRING("受火属性攻击会强化火招式"),
-        .aiRating = 6,
+        .description = COMPOUND_STRING("火招式无效并强化火招式"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
@@ -241,8 +241,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_LIGHTNING_ROD] =
     {
         .name = _("避雷针"),
-        .description = COMPOUND_STRING("吸引免疫电招式并提高特攻"),
-        .aiRating = 7,
+        .description = COMPOUND_STRING("电招式无效并提升双攻"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
@@ -294,8 +294,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_POISON_POINT] =
     {
         .name = _("毒刺"),
-        .description = COMPOUND_STRING("有时会让接触到的对手中毒"),
-        .aiRating = 4,
+        .description = COMPOUND_STRING("接触或攻击时可能毒害对手"),
+        .aiRating = 6,
     },
 
     [ABILITY_INNER_FOCUS] =
@@ -354,8 +354,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_PRESSURE] =
     {
         .name = _("压迫感"),
-        .description = COMPOUND_STRING("减少对手使用招式的PP"),
-        .aiRating = 5,
+        .description = COMPOUND_STRING("对手出招前可能因压迫感畏缩"),
+        .aiRating = 7,
     },
 
     [ABILITY_THICK_FAT] =
@@ -376,8 +376,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_FLAME_BODY] =
     {
         .name = _("火焰之躯"),
-        .description = COMPOUND_STRING("有时会让接触的对手灼伤"),
-        .aiRating = 4,
+        .description = COMPOUND_STRING("接触或攻击时可能灼伤对手"),
+        .aiRating = 6,
     },
 
     [ABILITY_RUN_AWAY] =
@@ -591,8 +591,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_MOTOR_DRIVE] =
     {
         .name = _("电气引擎"),
-        .description = COMPOUND_STRING("免疫电属性攻击并提高速度"),
-        .aiRating = 6,
+        .description = COMPOUND_STRING("电招式无效并提升速度"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
@@ -628,8 +628,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_ANGER_POINT] =
     {
         .name = _("愤怒穴位"),
-        .description = COMPOUND_STRING("要害被击中时攻击变为最大"),
-        .aiRating = 4,
+        .description = COMPOUND_STRING("受击提高攻击，要害升满"),
+        .aiRating = 7,
     },
 
     [ABILITY_UNBURDEN] =
@@ -851,8 +851,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_STORM_DRAIN] =
     {
         .name = _("引水"),
-        .description = COMPOUND_STRING("吸引免疫水招式并提高特攻"),
-        .aiRating = 7,
+        .description = COMPOUND_STRING("水招式无效并提升双攻"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
@@ -954,8 +954,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_UNNERVE] =
     {
         .name = _("紧张感"),
-        .description = COMPOUND_STRING("让对手紧张得无法食用树果"),
-        .aiRating = 3,
+        .description = COMPOUND_STRING("因太紧张，对手道具失效"),
+        .aiRating = 6,
     },
 
     [ABILITY_DEFIANT] =
@@ -1178,8 +1178,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_SAP_SIPPER] =
     {
         .name = _("食草"),
-        .description = COMPOUND_STRING("免疫草属性攻击并提高攻击"),
-        .aiRating = 7,
+        .description = COMPOUND_STRING("草招式无效并提升双攻"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 
@@ -1515,8 +1515,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_BERSERK] =
     {
         .name = _("怒火冲天"),
-        .description = COMPOUND_STRING("受击HP变一半时提高特攻"),
-        .aiRating = 5,
+        .description = COMPOUND_STRING("受击提高特攻，要害升满"),
+        .aiRating = 7,
     },
 
     [ABILITY_SLUSH_RUSH] =
@@ -2292,8 +2292,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_EARTH_EATER] =
     {
         .name = _("食土"),
-        .description = COMPOUND_STRING("受到地面属性攻击时会回复"),
-        .aiRating = 7,
+        .description = COMPOUND_STRING("地面招式攻防时回复HP"),
+        .aiRating = 8,
         .breakable = TRUE,
     },
 

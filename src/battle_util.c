@@ -65,8 +65,9 @@ static bool32 IsOpposingSideEmpty(enum BattlerId battler);
 static void ResetParadoxWeatherStat(enum BattlerId battler);
 static void ResetParadoxTerrainStat(enum BattlerId battler);
 static bool32 CanBattlerFormChange(enum BattlerId battler, enum FormChanges method);
-const u8 *AbsorbedByDrainHpAbility(enum BattlerId battlerDef);
+const u8 *AbsorbedByDrainHpAbility(enum BattlerId battlerDef, u32 healDivisor);
 const u8 *AbsorbedByStatIncreaseAbility(struct DamageContext *ctx, enum Stat statId, u32 statAmount);
+const u8 *AbsorbedByStatIncreaseAbility2(struct DamageContext *ctx, enum Stat statId1, u32 statAmount1, enum Stat statId2, u32 statAmount2);
 const u8 *AbsorbedByFlashFire(struct DamageContext *ctx);
 static bool32 IsCriticalHit(struct DamageContext *ctx);
 
@@ -459,7 +460,9 @@ static bool32 IsUnnerveAbilityOnOpposingSide(enum BattlerId battler)
         if (battler == battlerDef || IsBattlerAlly(battler, battlerDef))
             continue;
 
-        enum Ability ability = GetBattlerAbility(battlerDef);
+        // 注意：这里不能用 GetBattlerAbility()，它会经由 GetBattlerHoldEffectInternal()
+        // 反向调用本函数，造成无限递归。NoAbilityShield 版本不查道具护盾，可打断递归。
+        enum Ability ability = GetBattlerAbilityNoAbilityShield(battlerDef);
         switch (ability)
         {
         case ABILITY_UNNERVE:
@@ -2328,16 +2331,19 @@ bool32 CanAbilityAbsorbMove(struct DamageContext *ctx)
     {
     case ABILITY_VOLT_ABSORB:
         if (ctx->moveType == TYPE_ELECTRIC)
-            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef);
+            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef, 8);
         break;
     case ABILITY_WATER_ABSORB:
+        if (ctx->moveType == TYPE_WATER)
+            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef, 8);
+        break;
     case ABILITY_DRY_SKIN:
         if (ctx->moveType == TYPE_WATER)
-            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef);
+            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef, 4);
         break;
     case ABILITY_EARTH_EATER:
         if (ctx->moveType == TYPE_GROUND)
-            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef);
+            battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef, 8);
         break;
     case ABILITY_MOTOR_DRIVE:
         if (ctx->moveType == TYPE_ELECTRIC)
@@ -2345,15 +2351,15 @@ bool32 CanAbilityAbsorbMove(struct DamageContext *ctx)
         break;
     case ABILITY_LIGHTNING_ROD:
         if (GetConfig(B_REDIRECT_ABILITY_IMMUNITY) >= GEN_5 && ctx->moveType == TYPE_ELECTRIC)
-            battleScript = AbsorbedByStatIncreaseAbility(ctx, STAT_SPATK, 1);
+            battleScript = AbsorbedByStatIncreaseAbility2(ctx, STAT_ATK, 1, STAT_SPATK, 1);
         break;
     case ABILITY_STORM_DRAIN:
         if (GetConfig(B_REDIRECT_ABILITY_IMMUNITY) >= GEN_5 && ctx->moveType == TYPE_WATER)
-            battleScript = AbsorbedByStatIncreaseAbility(ctx, STAT_SPATK, 1);
+            battleScript = AbsorbedByStatIncreaseAbility2(ctx, STAT_ATK, 1, STAT_SPATK, 1);
         break;
     case ABILITY_SAP_SIPPER:
         if (ctx->moveType == TYPE_GRASS)
-            battleScript = AbsorbedByStatIncreaseAbility(ctx, STAT_ATK, 1);
+            battleScript = AbsorbedByStatIncreaseAbility2(ctx, STAT_ATK, 1, STAT_SPATK, 1);
         break;
     case ABILITY_WELL_BAKED_BODY:
         if (ctx->moveType == TYPE_FIRE)
@@ -2400,7 +2406,7 @@ bool32 CanAbilityAbsorbMove(struct DamageContext *ctx)
     return TRUE;
 }
 
-const u8 *AbsorbedByDrainHpAbility(enum BattlerId battlerDef)
+const u8 *AbsorbedByDrainHpAbility(enum BattlerId battlerDef, u32 healDivisor)
 {
     if (IsBattlerAtMaxHp(battlerDef) || (GetConfig(B_HEAL_BLOCKING) >= GEN_5 && gBattleMons[battlerDef].volatiles.healBlockTimer))
     {
@@ -2408,7 +2414,7 @@ const u8 *AbsorbedByDrainHpAbility(enum BattlerId battlerDef)
     }
     else
     {
-        SetHealAmount(battlerDef, GetNonDynamaxMaxHP(battlerDef) / 4);
+        SetHealAmount(battlerDef, GetNonDynamaxMaxHP(battlerDef) / healDivisor);
         return BattleScript_MoveHPDrain;
     }
 }
@@ -2425,6 +2431,25 @@ const u8 *AbsorbedByStatIncreaseAbility(struct DamageContext *ctx, enum Stat sta
             SetStatChange(ctx->battlerDef, statId, statAmount);
         return BattleScript_MoveStatDrain;
     }
+}
+
+const u8 *AbsorbedByStatIncreaseAbility2(struct DamageContext *ctx, enum Stat statId1, u32 statAmount1, enum Stat statId2, u32 statAmount2)
+{
+    bool32 canRaise1 = CompareStat(ctx->battlerDef, statId1, MAX_STAT_STAGE, CMP_LESS_THAN, ctx->abilities[ctx->battlerDef]);
+    bool32 canRaise2 = CompareStat(ctx->battlerDef, statId2, MAX_STAT_STAGE, CMP_LESS_THAN, ctx->abilities[ctx->battlerDef]);
+
+    if (!canRaise1 && !canRaise2)
+        return BattleScript_AbilityProtectedTarget;
+
+    if (ctx->runScript)
+    {
+        if (canRaise1)
+            SetStatChange(ctx->battlerDef, statId1, statAmount1);
+        if (canRaise2)
+            SetStatChange(ctx->battlerDef, statId2, statAmount2);
+    }
+
+    return BattleScript_MoveStatDrain;
 }
 
 const u8 *AbsorbedByFlashFire(struct DamageContext *ctx)
@@ -3836,11 +3861,14 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
             break;
         case ABILITY_BERSERK:
             if (IsBattlerTurnDamaged(battler, EXCLUDING_SUBSTITUTES)
-             && HadMoreThanHalfHpNowDoesnt(battler)
+             && IsBattlerAlive(battler)
              && CompareStat(battler, STAT_SPATK, MAX_STAT_STAGE, CMP_LESS_THAN, gLastUsedAbility))
             {
                 gEffectBattler = gBattlerAbility = battler;
-                SetStatChange(battler, STAT_SPATK, 1);
+                if (gSpecialStatuses[battler].criticalHit)
+                    SetStatChange(battler, STAT_SPATK, MAX_STAT_STAGE - gBattleMons[battler].statStages[STAT_SPATK]);
+                else
+                    SetStatChange(battler, STAT_SPATK, 1);
                 BattleScriptCall(BattleScript_AbilityStatChange);
                 effect++;
             }
@@ -4016,13 +4044,15 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
             }
             break;
         case ABILITY_ANGER_POINT:
-            if (gSpecialStatuses[battler].criticalHit
-             && IsBattlerTurnDamaged(battler, GetConfig(B_UPDATED_ABILITY_DATA) <= GEN_4 ? INCLUDING_SUBSTITUTES : EXCLUDING_SUBSTITUTES)
+            if (IsBattlerTurnDamaged(battler, EXCLUDING_SUBSTITUTES)
              && IsBattlerAlive(battler)
              && CompareStat(battler, STAT_ATK, MAX_STAT_STAGE, CMP_LESS_THAN, gLastUsedAbility))
             {
                 gEffectBattler = gBattlerAbility = battler;
-                SetStatChange(battler, STAT_ATK, 12);
+                if (gSpecialStatuses[battler].criticalHit)
+                    SetStatChange(battler, STAT_ATK, MAX_STAT_STAGE - gBattleMons[battler].statStages[STAT_ATK]);
+                else
+                    SetStatChange(battler, STAT_ATK, 1);
                 BattleScriptCall(BattleScript_AbilityStatChange);
                 effect++;
             }
@@ -4174,7 +4204,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
         }
             break;
         case ABILITY_POISON_POINT:
-            if (GetConfig(B_ABILITY_TRIGGER_CHANCE) >= GEN_4 ? RandomPercentage(RNG_POISON_POINT, 30) : RandomChance(RNG_POISON_POINT, 1, 3))
+            if (GetConfig(B_ABILITY_TRIGGER_CHANCE) >= GEN_4 ? RandomPercentage(RNG_POISON_POINT, 20) : RandomChance(RNG_POISON_POINT, 1, 5))
             {
             POISON_POINT:
             {
@@ -4197,7 +4227,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
             }
             break;
         case ABILITY_STATIC:
-            if (GetConfig(B_ABILITY_TRIGGER_CHANCE) >= GEN_4 ? RandomPercentage(RNG_STATIC, 30) : RandomChance(RNG_STATIC, 1, 3))
+            if (GetConfig(B_ABILITY_TRIGGER_CHANCE) >= GEN_4 ? RandomPercentage(RNG_STATIC, 20) : RandomChance(RNG_STATIC, 1, 5))
             {
             STATIC:
             {
@@ -4225,7 +4255,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
              && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
              && !CanBattlerAvoidContactEffects(gBattlerAttacker, gBattlerTarget, GetBattlerAbility(gBattlerAttacker), GetBattlerHoldEffect(gBattlerAttacker), move)
              && CanBeBurned(gBattlerTarget, gBattlerAttacker, GetBattlerAbility(gBattlerAttacker))
-             && (GetConfig(B_ABILITY_TRIGGER_CHANCE) >= GEN_4 ? RandomPercentage(RNG_FLAME_BODY, 30) : RandomChance(RNG_FLAME_BODY, 1, 3)))
+             && (GetConfig(B_ABILITY_TRIGGER_CHANCE) >= GEN_4 ? RandomPercentage(RNG_FLAME_BODY, 20) : RandomChance(RNG_FLAME_BODY, 1, 5)))
             {
                 gEffectBattler = gBattlerAttacker;
                 gBattleScripting.battler = gBattlerTarget;
@@ -4390,6 +4420,161 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 gBattleScripting.moveEffect = MOVE_EFFECT_POISON;
                 PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);
                 BattleScriptCall(BattleScript_AbilityStatusEffect);
+                effect++;
+            }
+            break;
+        case ABILITY_STATIC:
+            if (IsBattlerAlive(gBattlerTarget)
+             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(gBattlerTarget))
+             && CanBeParalyzed(gBattlerAttacker, gBattlerTarget, GetBattlerAbility(gBattlerTarget))
+             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
+             && RandomPercentage(RNG_STATIC, 20))
+            {
+                gEffectBattler = gBattlerTarget;
+                gBattleScripting.battler = gBattlerAttacker;
+                gBattleScripting.moveEffect = MOVE_EFFECT_PARALYSIS;
+                PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);
+                BattleScriptCall(BattleScript_AbilityStatusEffect);
+                effect++;
+            }
+            break;
+        case ABILITY_POISON_POINT:
+            if (IsBattlerAlive(gBattlerTarget)
+             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(gBattlerTarget))
+             && CanBePoisoned(gBattlerAttacker, gBattlerTarget, gLastUsedAbility, GetBattlerAbility(gBattlerTarget))
+             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
+             && RandomPercentage(RNG_POISON_POINT, 20))
+            {
+                gEffectBattler = gBattlerTarget;
+                gBattleScripting.battler = gBattlerAttacker;
+                gBattleScripting.moveEffect = MOVE_EFFECT_POISON;
+                PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);
+                BattleScriptCall(BattleScript_AbilityStatusEffect);
+                effect++;
+            }
+            break;
+        case ABILITY_FLAME_BODY:
+            if (IsBattlerAlive(gBattlerTarget)
+             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(gBattlerTarget))
+             && CanBeBurned(gBattlerAttacker, gBattlerTarget, GetBattlerAbility(gBattlerTarget))
+             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
+             && RandomPercentage(RNG_FLAME_BODY, 20))
+            {
+                gEffectBattler = gBattlerTarget;
+                gBattleScripting.battler = gBattlerAttacker;
+                gBattleScripting.moveEffect = MOVE_EFFECT_BURN;
+                PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);
+                BattleScriptCall(BattleScript_AbilityStatusEffect);
+                effect++;
+            }
+            break;
+        // 以下为「自己使用对应属性招式也触发」的自增益
+        case ABILITY_VOLT_ABSORB:
+            if (!IsBattleMoveStatus(move)
+             && !gBattleStruct->unableToUseMove
+             && !gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered
+             && moveType == TYPE_ELECTRIC)
+            {
+                gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = TRUE;
+                if (!IsBattlerAtMaxHp(gBattlerAttacker)
+                 && !(GetConfig(B_HEAL_BLOCKING) >= GEN_5 && gBattleMons[gBattlerAttacker].volatiles.healBlockTimer))
+                {
+                    SetHealAmount(gBattlerAttacker, GetNonDynamaxMaxHP(gBattlerAttacker) / 8);
+                    gEffectBattler = gBattlerAbility = gBattlerAttacker;
+                    gBattleScripting.battler = gBattlerAttacker;
+                    BattleScriptCall(BattleScript_MoveHPDrain);
+                    effect++;
+                }
+            }
+            break;
+        case ABILITY_WATER_ABSORB:
+            if (!IsBattleMoveStatus(move)
+             && !gBattleStruct->unableToUseMove
+             && !gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered
+             && moveType == TYPE_WATER)
+            {
+                gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = TRUE;
+                if (!IsBattlerAtMaxHp(gBattlerAttacker)
+                 && !(GetConfig(B_HEAL_BLOCKING) >= GEN_5 && gBattleMons[gBattlerAttacker].volatiles.healBlockTimer))
+                {
+                    SetHealAmount(gBattlerAttacker, GetNonDynamaxMaxHP(gBattlerAttacker) / 8);
+                    gEffectBattler = gBattlerAbility = gBattlerAttacker;
+                    gBattleScripting.battler = gBattlerAttacker;
+                    BattleScriptCall(BattleScript_MoveHPDrain);
+                    effect++;
+                }
+            }
+            break;
+        case ABILITY_EARTH_EATER:
+            if (!IsBattleMoveStatus(move)
+             && !gBattleStruct->unableToUseMove
+             && !gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered
+             && moveType == TYPE_GROUND)
+            {
+                gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = TRUE;
+                if (!IsBattlerAtMaxHp(gBattlerAttacker)
+                 && !(GetConfig(B_HEAL_BLOCKING) >= GEN_5 && gBattleMons[gBattlerAttacker].volatiles.healBlockTimer))
+                {
+                    SetHealAmount(gBattlerAttacker, GetNonDynamaxMaxHP(gBattlerAttacker) / 8);
+                    gEffectBattler = gBattlerAbility = gBattlerAttacker;
+                    gBattleScripting.battler = gBattlerAttacker;
+                    BattleScriptCall(BattleScript_MoveHPDrain);
+                    effect++;
+                }
+            }
+            break;
+        case ABILITY_LIGHTNING_ROD:
+        case ABILITY_STORM_DRAIN:
+        case ABILITY_SAP_SIPPER:
+            if (!IsBattleMoveStatus(move)
+             && !gBattleStruct->unableToUseMove
+             && !gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered
+             && ((gLastUsedAbility == ABILITY_LIGHTNING_ROD && moveType == TYPE_ELECTRIC)
+              || (gLastUsedAbility == ABILITY_STORM_DRAIN && moveType == TYPE_WATER)
+              || (gLastUsedAbility == ABILITY_SAP_SIPPER && moveType == TYPE_GRASS)))
+            {
+                gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = TRUE;
+                bool32 canRaiseAtk = CompareStat(gBattlerAttacker, STAT_ATK, MAX_STAT_STAGE, CMP_LESS_THAN, gLastUsedAbility);
+                bool32 canRaiseSpAtk = CompareStat(gBattlerAttacker, STAT_SPATK, MAX_STAT_STAGE, CMP_LESS_THAN, gLastUsedAbility);
+
+                if (canRaiseAtk || canRaiseSpAtk)
+                {
+                    if (canRaiseAtk)
+                        SetStatChange(gBattlerAttacker, STAT_ATK, 1);
+                    if (canRaiseSpAtk)
+                        SetStatChange(gBattlerAttacker, STAT_SPATK, 1);
+                    gEffectBattler = gBattlerAbility = gBattlerAttacker;
+                    BattleScriptCall(BattleScript_AbilityStatChange);
+                    effect++;
+                }
+            }
+            break;
+        case ABILITY_MOTOR_DRIVE:
+            if (!IsBattleMoveStatus(move)
+             && !gBattleStruct->unableToUseMove
+             && !gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered
+             && moveType == TYPE_ELECTRIC
+             && CompareStat(gBattlerAttacker, STAT_SPEED, MAX_STAT_STAGE, CMP_LESS_THAN, gLastUsedAbility))
+            {
+                gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = TRUE;
+                SetStatChange(gBattlerAttacker, STAT_SPEED, 1);
+                gEffectBattler = gBattlerAbility = gBattlerAttacker;
+                BattleScriptCall(BattleScript_AbilityStatChange);
+                effect++;
+            }
+            break;
+        case ABILITY_FLASH_FIRE:
+            if (!IsBattleMoveStatus(move)
+             && !gBattleStruct->unableToUseMove
+             && !gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered
+             && moveType == TYPE_FIRE
+             && !gBattleMons[gBattlerAttacker].volatiles.flashFireBoosted)
+            {
+                gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = TRUE;
+                gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_FLASH_FIRE_BOOST;
+                gBattleMons[gBattlerAttacker].volatiles.flashFireBoosted = TRUE;
+                gEffectBattler = gBattlerAbility = gBattlerAttacker;
+                BattleScriptCall(BattleScript_FlashFireBoost);
                 effect++;
             }
             break;
@@ -5762,6 +5947,7 @@ enum HoldEffect GetBattlerHoldEffectInternal(enum BattlerId battler, enum Abilit
 
     if (gBattleMons[battler].volatiles.embargoTimer
      || gFieldStatuses & STATUS_FIELD_MAGIC_ROOM
+     || IsUnnerveAbilityOnOpposingSide(battler)
      || (ability == ABILITY_KLUTZ && !gBattleMons[battler].volatiles.gastroAcid))
     {
         if (gBattleMons[battler].item == ITEM_ENIGMA_BERRY_E_READER)

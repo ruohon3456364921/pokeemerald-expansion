@@ -242,3 +242,19 @@ aside{
 .cb-panel.portal,.combo-list.combo-portal{position:fixed;right:auto}
 
 .warn-note{color:#b42318;background:#fef3f2;border:1px solid #fecdca;border-radius:6px;padding:2px 8px;font-size:12px}
+
+/* -------------------------------------------------- 普通训练家 */
+.mon-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:#fff}
+.mon-card.changed{border-color:#e0a63a;box-shadow:0 0 0 2px #fdf3dd inset}
+.mon-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mon-head .idx{font-weight:600;color:#374151}
+.mon-head .sp{color:var(--muted);font-size:12.5px}
+.mon-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 12px}
+.mon-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.stats-row{display:grid;grid-template-columns:70px repeat(6,minmax(0,1fr));gap:6px;align-items:center;margin-top:8px}
+.stats-row .tag{font-size:12px;color:var(--muted)}
+.stats-row input{width:100%}
+.tr-sub{font-size:12.5px;color:var(--muted);margin-left:8px}
+
+.stats-row.head .tag{color:#374151;font-weight:600;font-size:11.5px}
+.tr-hint{font-size:12px;color:#8a94a6;margin-top:6px;line-height:1.6}

@@ -1757,6 +1757,16 @@ bool32 AI_IsAbilityOnSide(enum BattlerId battlerId, enum Ability ability)
         return FALSE;
 }
 
+// 对侧是否存在禁用道具的特性（紧张感 / 合而为一）
+bool32 AI_IsUnnerveOnOpposingSide(enum BattlerId battlerId)
+{
+    enum BattlerId opposingBattler = GetOppositeBattler(battlerId);
+
+    return AI_IsAbilityOnSide(opposingBattler, ABILITY_UNNERVE)
+        || AI_IsAbilityOnSide(opposingBattler, ABILITY_AS_ONE_ICE_RIDER)
+        || AI_IsAbilityOnSide(opposingBattler, ABILITY_AS_ONE_SHADOW_RIDER);
+}
+
 // does NOT include ability suppression checks
 enum Ability AI_DecideKnownAbilityForTurn(enum BattlerId battlerId)
 {
@@ -1824,6 +1834,8 @@ enum HoldEffect AI_DecideHoldEffectForTurn(enum BattlerId battlerId)
     if (gFieldStatuses & STATUS_FIELD_MAGIC_ROOM)
         return HOLD_EFFECT_NONE;
     if (gAiLogicData->abilities[battlerId] == ABILITY_KLUTZ && !gBattleMons[battlerId].volatiles.gastroAcid)
+        return HOLD_EFFECT_NONE;
+    if (AI_IsUnnerveOnOpposingSide(battlerId))
         return HOLD_EFFECT_NONE;
 
     return holdEffect;
@@ -2671,7 +2683,7 @@ bool32 ShouldTriggerSpicySprayForBurn(enum BattlerId battlerAtk, enum Move move,
         return FALSE;
 
     if ((holdEffect == HOLD_EFFECT_CURE_BRN || holdEffect == HOLD_EFFECT_CURE_STATUS)
-     && !IsUnnerveBlocked(battlerAtk, aiData->items[battlerAtk]))
+     && !AI_IsUnnerveOnOpposingSide(battlerAtk))
         return FALSE;
 
     return ShouldSelfInflictBurnForBenefit(battlerAtk, aiData->abilities[battlerAtk]);
