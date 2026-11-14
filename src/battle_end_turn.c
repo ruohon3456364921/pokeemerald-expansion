@@ -993,6 +993,27 @@ static bool32 HandleEndTurnYawn(enum BattlerId battler)
     return effect;
 }
 
+static bool32 HandleEndTurnBondPower(enum BattlerId battler)
+{
+    bool32 effect = FALSE;
+
+    gBattleStruct->eventState.endTurnBattler++;
+
+    if (gBattleMons[battler].volatiles.bondPowerTurns > 0 && IsBattlerPresent(battler))
+    {
+        gBattleMons[battler].volatiles.bondPowerTurns--;
+        if (gBattleMons[battler].volatiles.bondPowerTurns == 0)
+        {
+            gBattleScripting.battler = gBattlerTarget = battler;
+            SetPassiveDamageAmount(battler, gBattleMons[battler].hp);
+            BattleScriptCall(BattleScript_BondPowerExhausted);
+            effect = TRUE;
+        }
+    }
+
+    return effect;
+}
+
 static bool32 HandleEndTurnPerishSong(enum BattlerId battler)
 {
     bool32 effect = FALSE;
@@ -1689,6 +1710,7 @@ static bool32 (*const sEndTurnEffectHandlers[])(enum BattlerId battler) =
     [ENDTURN_EMBARGO] = HandleEndTurnEmbargo,
     [ENDTURN_YAWN] = HandleEndTurnYawn,
     [ENDTURN_PERISH_SONG] = HandleEndTurnPerishSong,
+    [ENDTURN_BOND_POWER] = HandleEndTurnBondPower,
     [ENDTURN_ROOST] = HandleEndTurnRoost,
     [ENDTURN_SEND_OUT_REPLACEMENTS_3] = HandleEndTurnSendOutReplacements,
     [ENDTURN_SECOND_EVENT_BLOCK] = HandleEndTurnSecondEventBlock,

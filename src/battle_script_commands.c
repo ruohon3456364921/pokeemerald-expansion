@@ -1228,6 +1228,23 @@ static void Cmd_datahpupdate(void)
         if (gBattleMons[battler].hp > gBattleMons[battler].maxHP)
             gBattleMons[battler].hp = gBattleMons[battler].maxHP;
     }
+    else if (gBattleMons[battler].hp > 0
+          && gBattleMons[battler].hp <= gBattleStruct->passiveHpUpdate[battler]
+          && GetBattlerAbility(battler) == ABILITY_BOND_POWER
+          && !gBattleStruct->battlerState[battler].bondPowerUsed)
+    {
+        // 羁绊之力也能被烧伤、沙暴等非直接伤害触发
+        gBattleStruct->passiveHpUpdate[battler] = 0;
+        gBattleMons[battler].hp = 1;
+        gBattlerTarget = battler;
+        ActivateBondPower(battler);
+        BtlController_EmitSetMonData(battler, B_COMM_TO_CONTROLLER, REQUEST_HP_BATTLE,
+                                     0, sizeof(gBattleMons[battler].hp), &gBattleMons[battler].hp);
+        MarkBattlerForControllerExec(battler);
+        gBattlescriptCurrInstr = cmd->nextInstr;
+        BattleScriptCall(BattleScript_BondPowerActivated);
+        return;
+    }
     else
     {
         if (gBattleMons[battler].hp > gBattleStruct->passiveHpUpdate[battler])
@@ -1431,6 +1448,13 @@ static void Cmd_resultmessage(void)
                 *moveResultFlags &= ~MOVE_RESULT_EXTREMELY_EFFECTIVE;
                 *moveResultFlags &= ~MOVE_RESULT_MOSTLY_INEFFECTIVE;
                 BattleScriptCall(BattleScript_OneHitKOMsg);
+                return;
+            }
+            else if (*moveResultFlags & MOVE_RESULT_BOND_POWER)
+            {
+                *moveResultFlags &= ~(MOVE_RESULT_BOND_POWER | MOVE_RESULT_FOE_ENDURED | MOVE_RESULT_FOE_HUNG_ON);
+                ActivateBondPower(gBattlerTarget);
+                BattleScriptCall(BattleScript_BondPowerActivated);
                 return;
             }
             else if (*moveResultFlags & MOVE_RESULT_STURDIED)

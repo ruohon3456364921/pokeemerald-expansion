@@ -3859,6 +3859,24 @@ BattleScript_EnduredMsg::
 	waitmessage B_WAIT_TIME_LONG
 	return
 
+BattleScript_BondPowerActivated::
+	pause B_WAIT_TIME_SHORT
+	call BattleScript_AbilityPopUpTarget
+	printstring STRINGID_BONDPOWERHELDON
+	waitmessage B_WAIT_TIME_LONG
+	updatestatusicon BS_TARGET
+	waitstate
+	trybattlerstatchange BS_SCRIPTING, STAT_CHANGE_NO_FLAGS
+	return
+
+BattleScript_BondPowerExhausted::
+	printstring STRINGID_BONDPOWEREXHAUSTED
+	waitmessage B_WAIT_TIME_LONG
+	healthbarupdate BS_ATTACKER
+	datahpupdate BS_ATTACKER, ASSURANCE_DOUBLE
+	tryfaintmon BS_ATTACKER
+	return
+
 BattleScript_SturdiedMsg::
 	pause B_WAIT_TIME_SHORTEST
 	call BattleScript_AbilityPopUpTarget
@@ -5247,7 +5265,11 @@ BattleScript_MoveUsedLoafingAroundMsg::
 BattleScript_TruantLoafingAround::
 	flushtextbox
 	call BattleScript_AbilityPopUp
-	goto BattleScript_MoveUsedLoafingAroundMsg
+	healthbarupdate BS_ATTACKER
+	datahpupdate BS_ATTACKER, ASSURANCE_DOUBLE
+	printfromtable gInobedientStringIds
+	waitmessage B_WAIT_TIME_LONG
+	goto BattleScript_MoveEnd
 
 BattleScript_IgnoresAndFallsAsleep::
 	printstring STRINGID_PKMNBEGANTONAP

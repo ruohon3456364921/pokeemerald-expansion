@@ -3211,7 +3211,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
         case ABILITY_SLOW_START:
             if (shouldAbilityTrigger)
             {
-                gBattleMons[battler].volatiles.slowStartTimer = B_SLOW_START_TIMER;
+                gBattleMons[battler].volatiles.slowStartTimer = 0;
                 gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_SWITCHIN_SLOWSTART;
                 BattleScriptCall(BattleScript_SwitchInAbilityMsg);
                 effect++;
@@ -3782,7 +3782,8 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 gBattleMons[gBattlerAttacker].volatiles.truantCounter ^= 1;
                 break;
             case ABILITY_SLOW_START:
-                if (gBattleMons[battler].volatiles.slowStartTimer > 0 && --gBattleMons[battler].volatiles.slowStartTimer == 0)
+                if (gBattleMons[battler].volatiles.slowStartTimer < B_SLOW_START_TIMER
+                 && ++gBattleMons[battler].volatiles.slowStartTimer == B_SLOW_START_TIMER)
                 {
                     BattleScriptCall(BattleScript_SlowStartEnds);
                     effect++;
@@ -7063,6 +7064,17 @@ static inline uq4_12_t GetHpBasedTypeBoostModifier(enum BattlerId battler)
     return UQ_4_12(1.66);   // HP <= 1/4
 }
 
+// 慢启动：上场回合 50%，每回合 +30%，200% 封顶
+static inline uq4_12_t GetSlowStartModifier(enum BattlerId battler)
+{
+    u32 percent = 50 + 30 * gBattleMons[battler].volatiles.slowStartTimer;
+
+    if (percent > 200)
+        percent = 200;
+
+    return PercentToUQ4_12(percent);
+}
+
 static inline u32 CalcAttackStat(struct DamageContext *ctx)
 {
     u8 atkStage;
@@ -7107,6 +7119,12 @@ static inline u32 CalcAttackStat(struct DamageContext *ctx)
             atkStage = gBattleMons[battlerAtk].statStages[STAT_SPDEF];
         }
     }
+    else if (ctx->abilities[battlerAtk] == ABILITY_ACCELERATION)
+    {
+        // 加速度：物理与特殊招式都用速度作为攻击属性
+        atkStat = gBattleMons[battlerAtk].speed;
+        atkStage = gBattleMons[battlerAtk].statStages[STAT_SPEED];
+    }
     else
     {
         if (IsBattleMovePhysical(move))
@@ -7146,8 +7164,7 @@ static inline u32 CalcAttackStat(struct DamageContext *ctx)
             modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(2.0));
         break;
     case ABILITY_SLOW_START:
-        if (gBattleMons[battlerAtk].volatiles.slowStartTimer > 0 && IsBattleMovePhysical(move))
-            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(0.5));
+        modifier = uq4_12_multiply_half_down(modifier, GetSlowStartModifier(battlerAtk));
         break;
     case ABILITY_SOLAR_POWER:
         if (IsBattleMoveSpecial(move) && IsBattlerWeatherAffected(ctx->holdEffects[ctx->battlerAtk], ctx->weather, B_WEATHER_SUN))
@@ -8344,6 +8361,14 @@ s32 GetAdjustedDamage(struct DamageContext *ctx, s32 damage)
     {
         enduredHit = TRUE;
     }
+    else if (ctx->abilities[ctx->battlerDef] == ABILITY_BOND_POWER
+          && !gBattleStruct->battlerState[ctx->battlerDef].bondPowerUsed)
+    {
+        enduredHit = TRUE;
+        RecordAbilityBattle(ctx->battlerDef, ABILITY_BOND_POWER);
+        gLastUsedAbility = ABILITY_BOND_POWER;
+        gBattleStruct->moveResultFlags[ctx->battlerDef] |= MOVE_RESULT_BOND_POWER;
+    }
     else if (GetConfig(B_STURDY) >= GEN_5 && ctx->abilities[ctx->battlerDef] == ABILITY_STURDY && IsBattlerAtMaxHp(ctx->battlerDef))
     {
         enduredHit = TRUE;
@@ -8383,6 +8408,33 @@ s32 GetAdjustedDamage(struct DamageContext *ctx, s32 damage)
     }
 
     return damage;
+}
+
+// 羁绊之力：首次濒死时保留 1 HP，清异常/负面能力并全能力+1，之后 3 回合倒计时
+void ActivateBondPower(enum BattlerId battler)
+{
+    gBattleStruct->battlerState[battler].bondPowerUsed = TRUE;
+    gBattleMons[battler].volatiles.bondPowerTurns = 3;
+
+    if (gBattleMons[battler].status1)
+    {
+        gBattleMons[battler].status1 = 0;
+        BtlController_EmitSetMonData(battler, B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE,
+                                     0, sizeof(gBattleMons[battler].status1), &gBattleMons[battler].status1);
+        MarkBattlerForControllerExec(battler);
+    }
+
+    for (enum Stat stat = STAT_ATK; stat <= STAT_SPDEF; stat++)
+    {
+        if (gBattleMons[battler].statStages[stat] < DEFAULT_STAT_STAGE)
+            gBattleMons[battler].statStages[stat] = DEFAULT_STAT_STAGE;
+    }
+
+    for (enum Stat stat = STAT_ATK; stat <= STAT_SPDEF; stat++)
+        SetStatChange(battler, stat, 1);
+
+    gEffectBattler = gBattlerAbility = battler;
+    gBattleScripting.battler = battler;
 }
 
 s32 CalculateMoveDamage(struct DamageContext *ctx)

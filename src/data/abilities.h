@@ -413,8 +413,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_TRUANT] =
     {
         .name = _("懒惰"),
-        .description = COMPOUND_STRING("每隔一回合就会休息"),
-        .aiRating = -2,
+        .description = COMPOUND_STRING("休息时回复一半HP"),
+        .aiRating = 0,
         .cantBeOverwritten = TRUE,
     },
 
@@ -837,8 +837,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_SLOW_START] =
     {
         .name = _("慢启动"),
-        .description = COMPOUND_STRING("在5回合内攻击和速度减半"),
-        .aiRating = -2,
+        .description = COMPOUND_STRING("伤害和速度逐步提升至翻倍"),
+        .aiRating = 6,
     },
 
     [ABILITY_SCRAPPY] =
@@ -2473,5 +2473,19 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     {
         .name = _("波导防护"),
         .description = COMPOUND_STRING("受接触类招式的伤害减半"),
+    },
+
+    [ABILITY_BOND_POWER] =
+    {
+        .name = _("羁绊之力"),
+        .description = COMPOUND_STRING("首次倒下时撑住并全能力+1"),
+        .aiRating = 8,
+    },
+
+    [ABILITY_ACCELERATION] =
+    {
+        .name = _("加速度"),
+        .description = COMPOUND_STRING("招式用速度计算伤害"),
+        .aiRating = 7,
     },
 };

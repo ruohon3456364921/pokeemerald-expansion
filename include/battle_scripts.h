@@ -113,6 +113,8 @@ extern const u8 BattleScript_MagicCoat[];
 extern const u8 BattleScript_MagicCoatPrankster[];
 extern const u8 BattleScript_SnatchedMove[];
 extern const u8 BattleScript_EnduredMsg[];
+extern const u8 BattleScript_BondPowerActivated[];
+extern const u8 BattleScript_BondPowerExhausted[];
 extern const u8 BattleScript_OneHitKOMsg[];
 extern const u8 BattleScript_FocusPunchSetUp[];
 extern const u8 BattleScript_FocusPunchSetUpEncored[];
