@@ -1052,6 +1052,9 @@ enum __attribute__((packed)) Item
     ITEM_TATSUGIRINITE = 872,
     ITEM_GLIMMORANITE = 873,
 
+    // 自定义道具（追加在末尾，避免改动既有编号）
+    ITEM_EVIOLITE_GOD = 874,
+
     ITEMS_COUNT,
     ITEM_FIELD_ARROW = ITEMS_COUNT,
 };

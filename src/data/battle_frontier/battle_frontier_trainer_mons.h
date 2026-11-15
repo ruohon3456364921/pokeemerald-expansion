@@ -62,6 +62,7 @@
     FRONTIER_MON_DUSKULL,       \
     FRONTIER_MON_ELECTRIKE,     \
     FRONTIER_MON_VULPIX,        \
+    FRONTIER_MON_FEAROW_1,      \
     -1
 
 // Also used by early PKMN Breeder, Collector, and Beauty trainers

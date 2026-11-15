@@ -4422,6 +4422,17 @@ u32 GetBattlerTotalSpeedStat(enum BattlerId battler, enum Ability ability, enum 
         speed = (speed * 150) / 100;
     else if (holdEffect == HOLD_EFFECT_QUICK_POWDER && gBattleMons[battler].species == SPECIES_DITTO && !(gBattleMons[battler].volatiles.transformed))
         speed *= 2;
+    else if (holdEffect == HOLD_EFFECT_EVIOLITE || holdEffect == HOLD_EFFECT_EVIOLITE_GOD)
+    {
+        // 进化奇石/进化神石：速度提升（变身时按本体种族判定）
+        enum Species holderSpecies = gBattleMons[battler].species;
+        if (gBattleMons[battler].volatiles.transformed && gBattleMons[battler].volatiles.transformedMonSpecies != SPECIES_NONE)
+            holderSpecies = gBattleMons[battler].volatiles.transformedMonSpecies;
+        if (holdEffect == HOLD_EFFECT_EVIOLITE && CanSpeciesStillEvolve(holderSpecies))
+            speed = (speed * 133) / 100;
+        else if (holdEffect == HOLD_EFFECT_EVIOLITE_GOD && CanSpeciesEvolveTwice(holderSpecies))
+            speed = (speed * 166) / 100;
+    }
 
     // various effects
     if (gSideStatuses[GetBattlerSide(battler)] & SIDE_STATUS_TAILWIND)

@@ -1332,6 +1332,7 @@ extern const u32 gItemIcon_RazorFang[];
 extern const u16 gItemIconPalette_RazorFang[];
 extern const u32 gItemIcon_Eviolite[];
 extern const u16 gItemIconPalette_Eviolite[];
+extern const u16 gItemIconPalette_EvioliteGod[];
 extern const u32 gItemIcon_FloatStone[];
 extern const u16 gItemIconPalette_FloatStone[];
 extern const u32 gItemIcon_RockyHelmet[];

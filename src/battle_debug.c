@@ -2245,6 +2245,7 @@ static const u8 *const sHoldEffectNames[HOLD_EFFECT_COUNT] =
     [HOLD_EFFECT_PLATE]            = COMPOUND_STRING("属性石板"),
     [HOLD_EFFECT_FLOAT_STONE]      = COMPOUND_STRING("轻石"),
     [HOLD_EFFECT_EVIOLITE]         = COMPOUND_STRING("进化奇石"),
+    [HOLD_EFFECT_EVIOLITE_GOD]     = COMPOUND_STRING("进化神石"),
     [HOLD_EFFECT_ASSAULT_VEST]     = COMPOUND_STRING("突击背心"),
     [HOLD_EFFECT_DRIVE]            = COMPOUND_STRING("属性卡带"),
     [HOLD_EFFECT_GEMS]             = COMPOUND_STRING("属性宝石"),

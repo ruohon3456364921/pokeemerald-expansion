@@ -76,3 +76,10 @@ __pycache__
 *.ued.bak
 # 二进制依赖（DLL 体积大，不入库）
 *.dll
+
+# 设计素材与文档工作区（不随游戏仓库分发）
+改动/
+# 预览图与临时备份
+*_preview.png
+ash_preview/
+*.bak

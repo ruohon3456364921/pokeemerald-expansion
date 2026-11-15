@@ -7075,6 +7075,16 @@ static inline uq4_12_t GetSlowStartModifier(enum BattlerId battler)
     return PercentToUQ4_12(percent);
 }
 
+// 进化奇石/进化神石判定用的种族：变身时用本体种族
+static enum Species GetEvioliteSpecies(enum BattlerId battler)
+{
+    enum Species species = gBattleMons[battler].species;
+
+    if (gBattleMons[battler].volatiles.transformed && gBattleMons[battler].volatiles.transformedMonSpecies != SPECIES_NONE)
+        species = gBattleMons[battler].volatiles.transformedMonSpecies;
+    return species;
+}
+
 static inline u32 CalcAttackStat(struct DamageContext *ctx)
 {
     u8 atkStage;
@@ -7341,6 +7351,16 @@ static inline u32 CalcAttackStat(struct DamageContext *ctx)
         if (IsBattleMoveSpecial(move) && GetActiveGimmick(battlerAtk) != GIMMICK_DYNAMAX)
             modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.5));
         break;
+    case HOLD_EFFECT_EVIOLITE:
+        // 双攻提升33%（欺诈使用对手的攻击力，不享受）
+        if (moveEffect != EFFECT_FOUL_PLAY && CanSpeciesStillEvolve(GetEvioliteSpecies(battlerAtk)))
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.33));
+        break;
+    case HOLD_EFFECT_EVIOLITE_GOD:
+        // 双攻提升66%（仅限能进化两次的宝可梦）
+        if (moveEffect != EFFECT_FOUL_PLAY && CanSpeciesEvolveTwice(GetEvioliteSpecies(battlerAtk)))
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.66));
+        break;
     default:
         break;
     }
@@ -7348,23 +7368,6 @@ static inline u32 CalcAttackStat(struct DamageContext *ctx)
     modifier = ApplyOffensiveBadgeBoost(modifier, battlerAtk, move);
 
     return uq4_12_multiply_by_int_half_down(modifier, atkStat);
-}
-
-static bool32 CanEvolve(enum Species species)
-{
-    u32 i;
-    const struct Evolution *evolutions = GetSpeciesEvolutions(species);
-
-    if (evolutions != NULL)
-    {
-        for (i = 0; evolutions[i].method != EVOLUTIONS_END; i++)
-        {
-            if (evolutions[i].method
-             && SanitizeSpeciesId(evolutions[i].targetSpecies) != SPECIES_NONE)
-                return TRUE;
-        }
-    }
-    return FALSE;
 }
 
 static inline u32 CalcDefenseStat(struct DamageContext *ctx)
@@ -7505,13 +7508,14 @@ static inline u32 CalcDefenseStat(struct DamageContext *ctx)
             modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(2.0));
         break;
     case HOLD_EFFECT_EVIOLITE:
-        {
-            enum Species species = gBattleMons[battlerDef].species;
-            if (gBattleMons[battlerDef].volatiles.transformed && gBattleMons[battlerDef].volatiles.transformedMonSpecies != SPECIES_NONE)
-                species = gBattleMons[battlerDef].volatiles.transformedMonSpecies;
-            if (CanEvolve(species))
-                modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.5));
-        }
+        // 双防提升33%
+        if (CanSpeciesStillEvolve(GetEvioliteSpecies(battlerDef)))
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.33));
+        break;
+    case HOLD_EFFECT_EVIOLITE_GOD:
+        // 双防提升66%（仅限能进化两次的宝可梦）
+        if (CanSpeciesEvolveTwice(GetEvioliteSpecies(battlerDef)))
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.66));
         break;
     case HOLD_EFFECT_ASSAULT_VEST:
         if (!usesDefStat)

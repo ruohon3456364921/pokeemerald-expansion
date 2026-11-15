@@ -10339,8 +10339,8 @@ const struct ItemInfo gItemsInfo[] =
         .holdEffectParam = 50,
         .description = COMPOUND_STRING(
 			"携带后，还能进化\n"
-			"的宝可梦的防御和\n"
-			"特防就会提高。"),
+			"的宝可梦，双攻、\n"
+			"双防和速度提高。"),
         .pocket = POCKET_ITEMS,
         .sortType = ITEM_TYPE_HELD_ITEM,
         .type = ITEM_USE_BAG_MENU,
@@ -15661,6 +15661,25 @@ const struct ItemInfo gItemsInfo[] =
         .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
         .iconPic = gItemIcon_PokeshiDoll,
         .iconPalette = gItemIconPalette_PokeshiDoll,
+    },
+
+    [ITEM_EVIOLITE_GOD] =
+    {
+        .name = ITEM_NAME("进化神石"),
+        .price = 50000,
+        .holdEffect = HOLD_EFFECT_EVIOLITE_GOD,
+        .holdEffectParam = 66,
+        .description = COMPOUND_STRING(
+			"携带后，能进化两\n"
+			"次的宝可梦，双攻、\n"
+			"双防和速度大增。"),
+        .pocket = POCKET_ITEMS,
+        .sortType = ITEM_TYPE_HELD_ITEM,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .flingPower = 40,
+        .iconPic = gItemIcon_Eviolite,
+        .iconPalette = gItemIconPalette_EvioliteGod,
     },
 };
 

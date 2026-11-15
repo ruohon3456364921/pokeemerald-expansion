@@ -199,7 +199,10 @@ class AppState:
 
     def _cache_stamp(self):
         stamp = 0.0
-        for rel in (safety.SPECIES_H, safety.SPECIES_INFO_DIR):
+        for rel in (safety.SPECIES_H, safety.SPECIES_INFO_DIR,
+                    os.path.join("src", "data", "abilities.h"),
+                    os.path.join("include", "constants", "abilities.h"),
+                    os.path.join("include", "constants", "items.h")):
             path = os.path.join(self.project, rel)
             try:
                 stamp = max(stamp, os.path.getmtime(path))

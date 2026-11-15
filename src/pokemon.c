@@ -3324,6 +3324,42 @@ const struct Evolution *GetSpeciesEvolutions(enum Species species)
     return evolutions;
 }
 
+// 该种族是否还能继续进化（未到最终进化形态）
+bool32 CanSpeciesStillEvolve(enum Species species)
+{
+    u32 i;
+    const struct Evolution *evolutions = GetSpeciesEvolutions(species);
+
+    if (evolutions != NULL)
+    {
+        for (i = 0; evolutions[i].method != EVOLUTIONS_END; i++)
+        {
+            if (evolutions[i].method
+             && SanitizeSpeciesId(evolutions[i].targetSpecies) != SPECIES_NONE)
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+// 该种族是否能进化两次（三段进化，如小火龙、凯西）
+bool32 CanSpeciesEvolveTwice(enum Species species)
+{
+    u32 i;
+    const struct Evolution *evolutions = GetSpeciesEvolutions(species);
+
+    if (evolutions == NULL)
+        return FALSE;
+
+    for (i = 0; evolutions[i].method != EVOLUTIONS_END; i++)
+    {
+        enum Species target = SanitizeSpeciesId(evolutions[i].targetSpecies);
+        if (evolutions[i].method && target != SPECIES_NONE && CanSpeciesStillEvolve(target))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 const u16 *GetSpeciesFormTable(enum Species species)
 {
     const u16 *formTable = gSpeciesInfo[SanitizeSpeciesId(species)].formSpeciesIdTable;
