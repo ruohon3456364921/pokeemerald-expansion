@@ -52,6 +52,7 @@
 #else
 
 #define FLAG_UNUSED_0x020    0x20 // Unused Flag
+#define FLAG_SAFARI_WELCOME_GIFT FLAG_UNUSED_0x020 // 狩猎地带入口：首次对话已领取进化道具礼物
 #define FLAG_UNUSED_0x021    0x21 // Unused Flag
 #define FLAG_UNUSED_0x022    0x22 // Unused Flag
 #define FLAG_UNUSED_0x023    0x23 // Unused Flag

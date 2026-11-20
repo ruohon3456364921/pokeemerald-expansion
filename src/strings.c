@@ -182,6 +182,7 @@ const u8 gText_HP3[] = _("HP");
 const u8 gText_SpAtk3[] = _("特攻");
 const u8 gText_SpDef3[] = _("特防");
 const u8 gText_WontHaveEffect[] = _("即便使用也无效果哦。{PAUSE_UNTIL_PRESS}");
+const u8 gText_CannotEvolve[] = _("现在还不能进化哦。{PAUSE_UNTIL_PRESS}");
 const u8 gText_NextFusionMon[] = _("要和哪只宝可梦合体呢？");
 const u8 gText_CantBeUsedOnPkmn[] = _("不能用于这只宝可梦。{PAUSE_UNTIL_PRESS}");
 const u8 gText_PkmnCantSwitchOut[] = _("无法收回{STR_VAR_1}！{PAUSE_UNTIL_PRESS}");

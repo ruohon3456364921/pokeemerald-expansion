@@ -26,20 +26,83 @@ Route121_SafariZoneEntrance_Movement_ExitSafariZone:
 	step_end
 
 Route121_SafariZoneEntrance_EventScript_WelcomeAttendant::
-	msgbox Route121_SafariZoneEntrance_Text_WelcomeToSafariZone, MSGBOX_NPC
+	lock
+	faceplayer
+	goto_if_set FLAG_SAFARI_WELCOME_GIFT, Route121_SafariZoneEntrance_EventScript_WelcomeAttendantZones
+	msgbox Route121_SafariZoneEntrance_Text_WelcomeToSafariZone, MSGBOX_DEFAULT
+	closemessage
+@ 赠予全部进化石与进化道具各 30 个
+	additem ITEM_AUSPICIOUS_ARMOR, 30
+	additem ITEM_BLACK_AUGURITE, 30
+	additem ITEM_CHIPPED_POT, 30
+	additem ITEM_CRACKED_POT, 30
+	additem ITEM_DAWN_STONE, 30
+	additem ITEM_DEEP_SEA_SCALE, 30
+	additem ITEM_DEEP_SEA_TOOTH, 30
+	additem ITEM_DRAGON_SCALE, 30
+	additem ITEM_DUBIOUS_DISC, 30
+	additem ITEM_DUSK_STONE, 30
+	additem ITEM_ELECTIRIZER, 30
+	additem ITEM_FIRE_STONE, 30
+	additem ITEM_GALARICA_CUFF, 30
+	additem ITEM_GALARICA_WREATH, 30
+	additem ITEM_ICE_STONE, 30
+	additem ITEM_KINGS_ROCK, 30
+	additem ITEM_LEAF_STONE, 30
+	additem ITEM_LINKING_CORD, 30
+	additem ITEM_MAGMARIZER, 30
+	additem ITEM_MALICIOUS_ARMOR, 30
+	additem ITEM_MASTERPIECE_TEACUP, 30
+	additem ITEM_METAL_ALLOY, 30
+	additem ITEM_METAL_COAT, 30
+	additem ITEM_MOON_STONE, 30
+	additem ITEM_OVAL_STONE, 30
+	additem ITEM_PEAT_BLOCK, 30
+	additem ITEM_PRISM_SCALE, 30
+	additem ITEM_PROTECTOR, 30
+	additem ITEM_RAZOR_CLAW, 30
+	additem ITEM_RAZOR_FANG, 30
+	additem ITEM_REAPER_CLOTH, 30
+	additem ITEM_SACHET, 30
+	additem ITEM_SCROLL_OF_DARKNESS, 30
+	additem ITEM_SCROLL_OF_WATERS, 30
+	additem ITEM_SHINY_STONE, 30
+	additem ITEM_SUN_STONE, 30
+	additem ITEM_SWEET_APPLE, 30
+	additem ITEM_SYRUPY_APPLE, 30
+	additem ITEM_TART_APPLE, 30
+	additem ITEM_THUNDER_STONE, 30
+	additem ITEM_UNREMARKABLE_TEACUP, 30
+	additem ITEM_UPGRADE, 30
+	additem ITEM_WATER_STONE, 30
+	additem ITEM_WHIPPED_DREAM, 30
+	setflag FLAG_SAFARI_WELCOME_GIFT
+	release
+	end
+
+Route121_SafariZoneEntrance_EventScript_WelcomeAttendantZones::
+	msgbox Route121_SafariZoneEntrance_Text_SafariZoneZones, MSGBOX_DEFAULT
+	release
 	end
 
 Route121_SafariZoneEntrance_EventScript_InfoAttendant::
 	lock
 	faceplayer
-	msgbox Route121_SafariZoneEntrance_Text_WelcomeFirstTime, MSGBOX_YESNO
-	goto_if_eq VAR_RESULT, YES, Route121_SafariZoneEntrance_EventScript_FirstTimeInfo
-	msgbox Route121_SafariZoneEntrance_Text_ComeInAndEnjoy, MSGBOX_DEFAULT
+	msgbox Route121_SafariZoneEntrance_Text_BallSupply, MSGBOX_YESNO
+	goto_if_eq VAR_RESULT, NO, Route121_SafariZoneEntrance_EventScript_BallSupplyDeclined
+	special GiveSafariZoneSupplies
+	goto_if_eq VAR_RESULT, 0, Route121_SafariZoneEntrance_EventScript_BallSupplyBagFull
+	msgbox Route121_SafariZoneEntrance_Text_BallSupplyReceived, MSGBOX_DEFAULT
 	release
 	end
 
-Route121_SafariZoneEntrance_EventScript_FirstTimeInfo::
-	msgbox Route121_SafariZoneEntrance_Text_FirstTimeInfo, MSGBOX_DEFAULT
+Route121_SafariZoneEntrance_EventScript_BallSupplyDeclined::
+	msgbox Route121_SafariZoneEntrance_Text_PlayAnotherTime, MSGBOX_DEFAULT
+	release
+	end
+
+Route121_SafariZoneEntrance_EventScript_BallSupplyBagFull::
+	msgbox Route121_SafariZoneEntrance_Text_BallSupplyBagFull, MSGBOX_DEFAULT
 	release
 	end
 
@@ -47,33 +110,9 @@ Route121_SafariZoneEntrance_EventScript_EntranceCounterTrigger::
 	lockall
 	applymovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
 	waitmovement 0
-	showmoneybox 0, 0
-	msgbox Route121_SafariZoneEntrance_Text_WouldYouLikeToPlay, MSGBOX_YESNO
-	goto_if_eq VAR_RESULT, YES, Route121_SafariZoneEntrance_EventScript_TryEnterSafariZone
-	msgbox Route121_SafariZoneEntrance_Text_PlayAnotherTime, MSGBOX_DEFAULT
-	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
-	end
-
-Route121_SafariZoneEntrance_EventScript_TryEnterSafariZone::
-	checkitem ITEM_POKEBLOCK_CASE
-	goto_if_eq VAR_RESULT, 0, Route121_SafariZoneEntrance_EventScript_NoPokeblockCase
 	call Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon
-	checkmoney 500
-	goto_if_eq VAR_RESULT, 0, Route121_SafariZoneEntrance_EventScript_NotEnoughMoney
-	playse SE_SHOP
-	msgbox Route121_SafariZoneEntrance_Text_ThatWillBe500Please, MSGBOX_DEFAULT
-	removemoney 500
-	updatemoneybox
-	msgbox Route121_SafariZoneEntrance_Text_HereAreYourSafariBalls, MSGBOX_DEFAULT
-	playfanfare MUS_OBTAIN_ITEM
-	message Route121_SafariZoneEntrance_Text_Received30SafariBalls
-	waitfanfare
-	msgbox Route121_SafariZoneEntrance_Text_PleaseEnjoyYourself, MSGBOX_DEFAULT
-	closemessage
-	hidemoneybox
 	applymovement LOCALID_PLAYER, Route121_SafariZoneEntrance_Movement_EnterSafariZone
 	waitmovement 0
-	special EnterSafariMode
 	setvar VAR_SAFARI_ZONE_STATE, 2
 	clearflag FLAG_GOOD_LUCK_SAFARI_ZONE
 	warp MAP_SAFARI_ZONE_SOUTH, 32, 33
@@ -92,19 +131,8 @@ Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon::
 Route121_SafariZoneEntrance_EventScript_HasRoomForPokemon::
 	return
 
-Route121_SafariZoneEntrance_EventScript_NoPokeblockCase::
-	msgbox Route121_SafariZoneEntrance_Text_YouNeedPokeblockCase, MSGBOX_DEFAULT
-	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
-	end
-
-Route121_SafariZoneEntrance_EventScript_NotEnoughMoney::
-	msgbox Route121_SafariZoneEntrance_Text_NotEnoughMoney, MSGBOX_DEFAULT
-	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
-	end
-
 Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter::
 	closemessage
-	hidemoneybox
 	applymovement LOCALID_PLAYER, Route121_SafariZoneEntrance_Movement_BackAwayFromCounter
 	waitmovement 0
 	releaseall

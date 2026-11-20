@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "event_data.h"
 #include "field_player_avatar.h"
+#include "item.h"
 #include "overworld.h"
 #include "main.h"
 #include "pokeblock.h"
@@ -73,6 +74,27 @@ void ExitSafariMode(void)
     ClearAllPokeblockFeeders();
     gNumSafariBalls = 0;
     gSafariZoneStepCounter = 0;
+}
+
+// 狩猎地带补给：给予所有球袋道具各 10 个（大师球除外）。
+// 球袋只有 16 个槽位，放不下的球会在玩家腾出空间后再次对话时补发。
+void GiveSafariZoneSupplies(void)
+{
+    u32 i;
+    u16 given = 0;
+
+    for (i = 1; i < ITEMS_COUNT; i++)
+    {
+        if (gItemsInfo[i].pocket != POCKET_POKE_BALLS)
+            continue;
+        if (i == ITEM_MASTER_BALL)
+            continue;
+
+        if (AddBagItem((enum Item)i, 10))
+            given++;
+    }
+
+    gSpecialVar_Result = given;
 }
 
 bool8 SafariZoneTakeStep(void)

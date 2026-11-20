@@ -11,19 +11,16 @@ BattleFrontier_OutsideWest_EventScript_FerryAttendant::
 	lock
 	faceplayer
 	msgbox BattleFrontier_OutsideWest_Text_MayISeeYourTicket, MSGBOX_DEFAULT
-	checkitem ITEM_SS_TICKET
-	goto_if_eq VAR_RESULT, FALSE, BattleFrontier_OutsideWest_EventScript_NoSSTicket
 	message BattleFrontier_OutsideWest_Text_WhereWouldYouLikeToGo
 	waitmessage
 	goto BattleFrontier_OutsideWest_EventScript_ChooseFerryDestination
 	end
 
 BattleFrontier_OutsideWest_EventScript_ChooseFerryDestination::
-	multichoicedefault 18, 6, MULTI_SSTIDAL_BATTLE_FRONTIER, 2, FALSE
+	multichoicedefault 18, 6, MULTI_SSTIDAL_BATTLE_FRONTIER, 1, FALSE
 	switch VAR_RESULT
-	case 0, BattleFrontier_OutsideWest_EventScript_FerryToSlateport
-	case 1, BattleFrontier_OutsideWest_EventScript_FerryToLilycove
-	case 2, BattleFrontier_OutsideWest_EventScript_CancelFerrySelect
+	case 0, BattleFrontier_OutsideWest_EventScript_FerryToRoute121
+	case 1, BattleFrontier_OutsideWest_EventScript_CancelFerrySelect
 	case MULTI_B_PRESSED, BattleFrontier_OutsideWest_EventScript_CancelFerrySelect
 	end
 
@@ -33,6 +30,8 @@ BattleFrontier_OutsideWest_EventScript_NoSSTicket::
 	end
 
 BattleFrontier_OutsideWest_EventScript_FerryToSlateport::
+	checkitem ITEM_SS_TICKET
+	goto_if_eq VAR_RESULT, FALSE, BattleFrontier_OutsideWest_EventScript_NoSSTicket
 	msgbox BattleFrontier_OutsideWest_Text_SlateportItIs, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, BattleFrontier_OutsideWest_EventScript_ChooseNewFerryDestination
 	msgbox BattleFrontier_OutsideWest_Text_PleaseBoardFerry, MSGBOX_DEFAULT
@@ -43,11 +42,23 @@ BattleFrontier_OutsideWest_EventScript_FerryToSlateport::
 	end
 
 BattleFrontier_OutsideWest_EventScript_FerryToLilycove::
+	checkitem ITEM_SS_TICKET
+	goto_if_eq VAR_RESULT, FALSE, BattleFrontier_OutsideWest_EventScript_NoSSTicket
 	msgbox BattleFrontier_OutsideWest_Text_LilycoveItIs, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, BattleFrontier_OutsideWest_EventScript_ChooseNewFerryDestination
 	msgbox BattleFrontier_OutsideWest_Text_PleaseBoardFerry, MSGBOX_DEFAULT
 	call BattleFrontier_OutsideWest_EventScript_BoardFerry
 	warp MAP_LILYCOVE_CITY_HARBOR, 8, 11
+	waitstate
+	release
+	end
+
+BattleFrontier_OutsideWest_EventScript_FerryToRoute121::
+	msgbox BattleFrontier_OutsideWest_Text_Route121ItIs, MSGBOX_YESNO
+	goto_if_eq VAR_RESULT, NO, BattleFrontier_OutsideWest_EventScript_ChooseNewFerryDestination
+	msgbox BattleFrontier_OutsideWest_Text_PleaseBoardFerry, MSGBOX_DEFAULT
+	call BattleFrontier_OutsideWest_EventScript_BoardFerry
+	warp MAP_ROUTE121, 31, 18
 	waitstate
 	release
 	end
@@ -311,13 +322,13 @@ BattleFrontier_OutsideWest_Text_ThisIsBattleTower:
     .string "这里是对战塔！\p训练家将他们最优秀的\n宝可梦带来进行淘汰赛。$"
 
 BattleFrontier_OutsideWest_Text_MayISeeYourTicket:
-    .string "您好，是来乘渡轮吗？\n可以出示您的船票吗？$"
+    .string "您好，是来乘渡轮吗？$"
 
 BattleFrontier_OutsideWest_Text_MustHaveTicketToBoard:
     .string "{PLAYER}没有船票……\p非常抱歉。\p必须要持有船票\n才能登船。$"
 
 BattleFrontier_OutsideWest_Text_WhereWouldYouLikeToGo:
-    .string "{PLAYER}出示了船票。\p好的，没问题了！\p您想去哪里？$"
+    .string "您想去哪里？$"
 
 BattleFrontier_OutsideWest_Text_SlateportItIs:
     .string "那就前往凯那市吧！$"
@@ -409,3 +420,6 @@ BattleFrontier_OutsideWest_Text_FansOverThereUsedToBeTrainers:
 BattleFrontier_OutsideWest_Text_MonWithLongTailInFrontier:
     .string "有传言说有人在\n对战开拓区的某处看到\l一种尾巴特别长的宝可梦。\p我敢肯定，它一定很可爱……\p啊，挑战什么的都一边去吧，\n我要去找那个小家伙了！$"
 
+
+BattleFrontier_OutsideWest_Text_Route121ItIs:
+    .string "那就前往狩猎地带吧！$"

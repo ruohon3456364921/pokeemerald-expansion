@@ -113,15 +113,24 @@ SafariZone_Text_PokeblockWasPlaced:
 
 Route121_SafariZoneEntrance_Text_WelcomeToSafariZone:
 	.string "欢迎来到狩猎地带！\p"
-	.string "在这里有许多丰缘地区\n"
-	.string "难得一见的宝可梦，\p"
-	.string "您可以观察这些野生宝可梦\n"
-	.string "在自然栖息地的原始状态。\p"
-	.string "更重要的是，我们已经向\n"
-	.string "宝可梦训练家敞开了大门。\p"
-	.string "您可以在这里捕捉想要的\n"
-	.string "宝可梦并永久保留！\p"
-	.string "尽情享受狩猎地带的乐趣吧！$"
+	.string "在这里有许多宝可梦\p"
+	.string "..........\n"
+	.string "您是世界冠军小智！！\p"
+	.string "如果是你的话\n"
+	.string "狩猎地带会大不相同\p"
+	.string "听说是创世神的手笔\p"
+	.string "我们为你准备了一份礼物\n"
+	.string "请收下这些\p$"
+
+Route121_SafariZoneEntrance_Text_SafariZoneZones:
+	.string "一区一般、幽灵、格斗\p"
+	.string "二区草、虫、飞行\p"
+	.string "三区超能、妖精、恶\p"
+	.string "四区岩石、地面、钢\p"
+	.string "五区水、冰、龙\p"
+	.string "六区火、毒、电\p"
+	.string "去获得宝可梦的认可\n"
+	.string "与他们建立羁绊吧！$"
 
 Route121_SafariZoneEntrance_Text_WelcomeFirstTime:
 	.string "欢迎来到狩猎地带！\n"
@@ -136,6 +145,18 @@ Route121_SafariZoneEntrance_Text_FirstTimeInfo:
 	.string "狩猎球用完或者您走满500步以后，\n"
 	.string "狩猎游戏就会结束。\p"
 	.string "尽情享受狩猎地带的乐趣吧！$"
+
+Route121_SafariZoneEntrance_Text_BallSupply:
+	.string "欢迎来到狩猎地带！\p"
+	.string "要不要领取一套补给球？\n"
+	.string "(大师球除外，每种10个)$"
+
+Route121_SafariZoneEntrance_Text_BallSupplyReceived:
+	.string "请收下这些精灵球吧！$"
+
+Route121_SafariZoneEntrance_Text_BallSupplyBagFull:
+	.string "你的球袋已经装满了，\p"
+	.string "放不下的球就下次再来拿吧。$"
 
 Route121_SafariZoneEntrance_Text_WouldYouLikeToPlay:
 	.string "欢迎来到狩猎地带！\p"
@@ -178,18 +199,14 @@ Route121_SafariZoneEntrance_Text_YouNeedPokeblockCase:
 	.string "会场获取宝可方块盒。$"
 
 SafariZone_South_Text_StillHaveTimeExit:
-	.string "时间还有剩余，\n"
-	.string "确定要结束狩猎游戏吗？$"
+	.string "要离开狩猎地带吗？$"
 
 SafariZone_South_Text_EnjoyTheRestOfYourAdventure:
 	.string "是吗，那就请您尽情\n"
 	.string "享受狩猎游戏吧！$"
 
 SafariZone_South_Text_ExitEarlyThankYouForPlaying:
-	.string "好的，那么请将剩下的\n"
-	.string "狩猎球交给我们吧。\p"
-	.string "辛苦了！\n"
-	.string "期待您再次参加。$"
+	.string "好的，期待您再次光临！$"
 
 SafariZone_South_Text_GoodLuck:
 	.string "祝您好运！\p"

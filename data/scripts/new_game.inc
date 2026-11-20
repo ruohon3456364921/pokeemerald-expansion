@@ -329,10 +329,4 @@ EventScript_ResetAllMapFlagsFrlg::
 	end
 
 EventScript_NewGameGiveStartingKit::
-	givemon SPECIES_PIKACHU, 5
-	setflag FLAG_SYS_POKEMON_GET
-	setflag FLAG_SYS_POKEDEX_GET
-	setflag FLAG_SYS_B_DASH
-	additem ITEM_POKE_BALL, 10
-	additem ITEM_POTION, 5
-	end
+	goto EventScript_GiveStartingParty

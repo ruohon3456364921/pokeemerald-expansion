@@ -383,8 +383,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_RUN_AWAY] =
     {
         .name = _("逃跑"),
-        .description = COMPOUND_STRING("野生宝可梦面前一定能逃走"),
-        .aiRating = 0,
+        .description = COMPOUND_STRING("受击提高速度，要害升满"),
+        .aiRating = 6,
     },
 
     [ABILITY_KEEN_EYE] =
@@ -496,28 +496,28 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_OVERGROW] =
     {
         .name = _("茂盛"),
-        .description = COMPOUND_STRING("HP越低，对应招式威力越高。"),
+        .description = COMPOUND_STRING("HP越低，草系招式威力越高"),
         .aiRating = 6,
     },
 
     [ABILITY_BLAZE] =
     {
         .name = _("猛火"),
-        .description = COMPOUND_STRING("HP越低，对应招式威力越高。"),
+        .description = COMPOUND_STRING("HP越低，火系招式威力越高"),
         .aiRating = 6,
     },
 
     [ABILITY_TORRENT] =
     {
         .name = _("激流"),
-        .description = COMPOUND_STRING("HP越低，对应招式威力越高。"),
+        .description = COMPOUND_STRING("HP越低，水系招式威力越高"),
         .aiRating = 6,
     },
 
     [ABILITY_SWARM] =
     {
         .name = _("虫之预感"),
-        .description = COMPOUND_STRING("HP越低，对应招式威力越高。"),
+        .description = COMPOUND_STRING("HP越低，虫系招式威力越高"),
         .aiRating = 6,
     },
 
@@ -1086,7 +1086,7 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_BIG_PECKS] =
     {
         .name = _("健壮胸肌"),
-        .description = COMPOUND_STRING("防御不会被降低，反作用力减半"),
+        .description = COMPOUND_STRING("防御不降低，反伤减半"),
         .aiRating = 4,
         .breakable = TRUE,
     },

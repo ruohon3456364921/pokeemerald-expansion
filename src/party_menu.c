@@ -84,6 +84,7 @@
 
 enum {
     MENU_SUMMARY,
+    MENU_EVOLVE,
     MENU_STAT_EDIT,
     MENU_SWITCH,
     MENU_CANCEL1,
@@ -187,7 +188,7 @@ struct PartyMenuInternal
     u32 spriteIdCancelPokeball:7;
     u32 messageId:14;
     u8 windowId[3];
-    u8 actions[9];
+    u8 actions[10];
     u8 numActions;
     // In vanilla Emerald, only the first 0xB0 hwords (0x160 bytes) are actually used.
     // However, a full 0x100 hwords (0x200 bytes) are allocated.
@@ -458,6 +459,7 @@ static void BlitBitmapToPartyWindow_LeftColumn(u8, u8, u8, u8, u8, bool8);
 static void BlitBitmapToPartyWindow_RightColumn(u8, u8, u8, u8, u8, bool8);
 static void CursorCb_Summary(u8);
 static void CursorCb_StatEdit(u8);
+static void CursorCb_Evolve(u8);
 static void CursorCb_Switch(u8);
 static void CursorCb_Cancel1(u8);
 static void CursorCb_Item(u8);
@@ -2956,6 +2958,9 @@ static void SetPartyMonFieldSelectionActions(struct Pokemon *mons, u8 slotId)
 
     sPartyMenuInternal->numActions = 0;
     AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_SUMMARY);
+    if (!GetMonData(&mons[slotId], MON_DATA_IS_EGG)
+     && GetEvolutionTargetSpecies(&mons[slotId], EVO_MODE_NORMAL, ITEM_NONE, NULL, NULL, CHECK_EVO) != SPECIES_NONE)
+        AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_EVOLVE);
     AppendToList(sPartyMenuInternal->actions, &sPartyMenuInternal->numActions, MENU_STAT_EDIT);
 
     // Add field moves to action list
@@ -3150,6 +3155,37 @@ static void CursorCb_StatEdit(u8 taskId)
     gSpecialVar_0x8004 = gPartyMenu.slotId;
     sPartyMenuInternal->exitCallback = CB2_OpenStatEditorFromPartyMenu;
     Task_ClosePartyMenu(taskId);
+}
+
+static void CursorCb_Evolve(u8 taskId)
+{
+    struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][gPartyMenu.slotId];
+    enum Species targetSpecies;
+    bool32 canStopEvo = TRUE;
+
+    PlaySE(SE_SELECT);
+    // Keep the rare-candy level-up bookkeeping neutral so no move-learning pass runs.
+    sInitialLevel = 0;
+    sFinalLevel = 0;
+
+    targetSpecies = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &canStopEvo, CHECK_EVO);
+    if (targetSpecies != SPECIES_NONE)
+    {
+        GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &canStopEvo, DO_EVO);
+        gLastViewedMonIndex = gPartyMenu.slotId;
+        FreePartyPointers();
+        gCB2_AfterEvolution = CB2_ReturnToPartyMenuFromSummaryScreen;
+        BeginEvolutionScene(mon, targetSpecies, canStopEvo, gPartyMenu.slotId);
+        DestroyTask(taskId);
+    }
+    else
+    {
+        // Conditions can change while the menu is open (e.g. time of day), so keep a fallback.
+        gPartyMenuUseExitCallback = FALSE;
+        DisplayPartyMenuMessage(gText_CannotEvolve, TRUE);
+        ScheduleBgCopyTilemapToVram(2);
+        gTasks[taskId].func = Task_ReturnToChooseMonAfterText;
+    }
 }
 
 static void CB2_ShowPokemonSummaryScreen(void)

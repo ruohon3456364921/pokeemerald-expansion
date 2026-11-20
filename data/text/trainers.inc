@@ -2294,30 +2294,6 @@ Route121_Text_TammyDefeat::
 Route121_Text_TammyPostBattle::
     .string "送神山……\n那里有一股神秘的力量\l在运作着……$"
 
-Route121_Text_KateIntro::
-    .string "真奈：只要我们在一起，就没有什么\n可怕的！我们会证明我们有多强！$"
-
-Route121_Text_KateDefeat::
-    .string "真奈：我竟然在我的学妹\n搭档面前输了……$"
-
-Route121_Text_KatePostBattle::
-    .string "真奈：每当有人想依赖我的时候，\n我总是很想在他们面前表现得\l很酷……$"
-
-Route121_Text_KateNotEnoughMons::
-    .string "真奈：如果你只有1只宝可梦，\n那我们不能跟你对战。\p那样太欺负人了。$"
-
-Route121_Text_JoyIntro::
-    .string "由依：只要我们在一起，就没有什么\n可怕的！我们会证明我们有多强！$"
-
-Route121_Text_JoyDefeat::
-    .string "由依：真奈，请原谅我！$"
-
-Route121_Text_JoyPostBattle::
-    .string "由依：呵呵，我要再跟我的\n学姐搭档真奈多练习联系了。$"
-
-Route121_Text_JoyNotEnoughMons::
-    .string "由依：如果你想挑战我们，\n你至少需要2只宝可梦！$"
-
 Route121_Text_JessicaIntro::
     .string "站住！好好看看我珍贵的\n宝可梦！$"
 

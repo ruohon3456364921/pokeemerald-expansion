@@ -305,8 +305,7 @@ static const struct MenuAction MultichoiceList_SSTidalSlateportWithBF[] =
 
 static const struct MenuAction MultichoiceList_SSTidalBattleFrontier[] =
 {
-    {gText_SlateportCity},
-    {gText_LilycoveCity},
+    {COMPOUND_STRING("121号道路")},
     {gText_Exit},
 };
 

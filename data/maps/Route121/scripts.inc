@@ -13,58 +13,6 @@ Route121_EventScript_SafariZoneSign::
 	msgbox Route121_Text_SafariZoneSign, MSGBOX_SIGN
 	end
 
-Route121_EventScript_AquaGruntsMoveOut::
-	lockall
-	playbgm MUS_ENCOUNTER_AQUA, FALSE
-	applymovement LOCALID_ROUTE121_GRUNT_2, Common_Movement_WalkInPlaceRight
-	waitmovement 0
-	msgbox Route121_Text_OkayMoveOutToMtPyre, MSGBOX_DEFAULT
-	closemessage
-	applymovement LOCALID_ROUTE121_GRUNT_1, Route121_Movement_Grunt1Exit
-	applymovement LOCALID_ROUTE121_GRUNT_2, Route121_Movement_Grunt2Exit
-	applymovement LOCALID_ROUTE121_GRUNT_3, Route121_Movement_Grunt3Exit
-	waitmovement 0
-	fadedefaultbgm
-	removeobject LOCALID_ROUTE121_GRUNT_1
-	removeobject LOCALID_ROUTE121_GRUNT_2
-	removeobject LOCALID_ROUTE121_GRUNT_3
-	setvar VAR_ROUTE121_STATE, 1
-	releaseall
-	end
-
-Route121_Movement_Grunt1Exit:
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	step_end
-
-Route121_Movement_Grunt2Exit:
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	step_end
-
-Route121_Movement_Grunt3Exit:
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	walk_down
-	step_end
-
 Route121_EventScript_Vanessa::
 	trainerbattle_single TRAINER_VANESSA, Route121_Text_VanessaIntro, Route121_Text_VanessaDefeat
 	msgbox Route121_Text_VanessaPostBattle, MSGBOX_AUTOCLOSE
@@ -94,16 +42,6 @@ Route121_EventScript_RematchWalter::
 Route121_EventScript_Tammy::
 	trainerbattle_single TRAINER_TAMMY, Route121_Text_TammyIntro, Route121_Text_TammyDefeat
 	msgbox Route121_Text_TammyPostBattle, MSGBOX_AUTOCLOSE
-	end
-
-Route121_EventScript_Kate::
-	trainerbattle_double TRAINER_KATE_AND_JOY, Route121_Text_KateIntro, Route121_Text_KateDefeat, Route121_Text_KateNotEnoughMons
-	msgbox Route121_Text_KatePostBattle, MSGBOX_AUTOCLOSE
-	end
-
-Route121_EventScript_Joy::
-	trainerbattle_double TRAINER_KATE_AND_JOY, Route121_Text_JoyIntro, Route121_Text_JoyDefeat, Route121_Text_JoyNotEnoughMons
-	msgbox Route121_Text_JoyPostBattle, MSGBOX_AUTOCLOSE
 	end
 
 Route121_EventScript_Jessica::
@@ -168,8 +106,27 @@ Route121_EventScript_RematchCristin::
 	msgbox Route121_Text_CristinPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-Route121_Text_OkayMoveOutToMtPyre:
-    .string "好！\n向送神山出发！$"
+Route121_EventScript_FerryAttendant::
+	lock
+	faceplayer
+	msgbox Route121_Text_FerryToBattleFrontier, MSGBOX_YESNO
+	goto_if_eq VAR_RESULT, NO, Route121_EventScript_FerryCancel
+	closemessage
+	applymovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterDown
+	waitmovement 0
+	delay 30
+	hideplayer
+	fadescreen FADE_TO_BLACK
+	delay 30
+	warp MAP_BATTLE_FRONTIER_OUTSIDE_WEST, 19, 67
+	waitstate
+	release
+	end
+
+Route121_EventScript_FerryCancel::
+	msgbox Route121_Text_FerryCancel, MSGBOX_DEFAULT
+	release
+	end
 
 Route121_Text_AheadLoomsMtPyre:
     .string "前方隐约可以看到送神山……\p那是自然为故去宝可梦的\n灵魂建立的坟墓……$"
@@ -180,3 +137,9 @@ Route121_Text_MtPyrePierSign:
 Route121_Text_SafariZoneSign:
     .string "“稀有宝可梦的家园！”\n狩猎地带$"
 
+
+Route121_Text_FerryToBattleFrontier:
+    .string "这里是渡轮码头。\p要乘坐这班渡轮\n前往对战开拓区吗？$"
+
+Route121_Text_FerryCancel:
+    .string "想出发的时候，\n再来找我吧。$"

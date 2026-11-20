@@ -19,6 +19,7 @@
 #include "random.h"
 #include "roamer.h"
 #include "safari_zone.h"
+#include "safari_zone_wild.h"
 #include "script.h"
 #include "tv.h"
 #include "wild_encounter.h"
@@ -529,6 +530,10 @@ bool8 TryGenerateWildMon(const struct WildPokemonInfo *wildMonInfo, enum WildPok
     u8 wildMonIndex = 0;
     u8 level;
 
+    // 狩猎地带：六区各自按属性池抽取，固定 100 级。
+    if (SafariZone_TryGenerateWildMon())
+        return TRUE;
+
     switch (area)
     {
     case WILD_AREA_LAND:
@@ -584,9 +589,22 @@ bool8 TryGenerateWildMon(const struct WildPokemonInfo *wildMonInfo, enum WildPok
 
 static u16 GenerateFishingWildMon(const struct WildPokemonInfo *wildMonInfo, u8 rod)
 {
-    u8 wildMonIndex = ChooseWildMonIndex_Fishing(rod);
-    enum Species wildMonSpecies = wildMonInfo->wildPokemon[wildMonIndex].species;
-    u8 level = ChooseWildMonLevel(wildMonInfo->wildPokemon, wildMonIndex, WILD_AREA_FISHING);
+    enum Species safariSpecies = SafariZone_PickWildSpecies();
+    u8 wildMonIndex;
+    enum Species wildMonSpecies;
+    u8 level;
+
+    // 狩猎地带：钓上来的宝可梦也按本区池抽取，且固定 100 级。
+    if (safariSpecies != SPECIES_NONE)
+    {
+        UpdateChainFishingStreak();
+        CreateWildMon(safariSpecies, SAFARI_ZONE_WILD_LEVEL);
+        return safariSpecies;
+    }
+
+    wildMonIndex = ChooseWildMonIndex_Fishing(rod);
+    wildMonSpecies = wildMonInfo->wildPokemon[wildMonIndex].species;
+    level = ChooseWildMonLevel(wildMonInfo->wildPokemon, wildMonIndex, WILD_AREA_FISHING);
 
     UpdateChainFishingStreak();
     CreateWildMon(wildMonSpecies, level);

@@ -391,7 +391,7 @@ const struct BattleFrontierTrainer gBattleFrontierTrainers[FRONTIER_TRAINERS_COU
         .speechBefore = {EC_WORD_OFF, EC_WORD_SMALL, EC_WORD_BUG, EC_WORD_SCARY, EC_WORD_WAS, EC_WORD_HAHAHA},
         .speechWin = {EC_WORD_SEE, EC_WORD_EXCL, EC_WORD_OFF, EC_WORD_SCARY, EC_WORD_OF, EC_WORD_BUG},
         .speechLose = {EC_WORD_OH, EC_WORD_BUG, EC_WORD_NO, EC_WORD_SCARY, EC_WORD_ELLIPSIS, EC_EMPTY_WORD},
-        .monSet = (const u16[]){FRONTIER_MONS_BUG_CATCHER_1_EXTRA(METAPOD, KAKUNA)}
+        .monSet = (const u16[]){FRONTIER_MONS_BUG_CATCHER_1_EXTRA(METAPOD, SCRAFTY)}
     },
     [FRONTIER_TRAINER_YOSHI] = {
         .facilityClass = FACILITY_CLASS_BUG_CATCHER,

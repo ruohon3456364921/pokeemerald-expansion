@@ -4,7 +4,7 @@
     FRONTIER_MON_AZURILL,       \
     FRONTIER_MON_CATERPIE,      \
     FRONTIER_MON_WEEDLE,        \
-    FRONTIER_MON_WURMPLE,       \
+    FRONTIER_MON_PIGNITE,       \
     FRONTIER_MON_RALTS,         \
     FRONTIER_MON_MAGIKARP,      \
     FRONTIER_MON_FEEBAS,        \
@@ -432,7 +432,7 @@
 #define FRONTIER_MONS_BUG_CATCHER_1 \
     FRONTIER_MON_CATERPIE,      \
     FRONTIER_MON_WEEDLE,        \
-    FRONTIER_MON_WURMPLE,       \
+    FRONTIER_MON_PIGNITE,       \
     FRONTIER_MON_SHEDINJA,      \
     FRONTIER_MON_SPINARAK,      \
     FRONTIER_MON_DIGLETT,       \
@@ -459,7 +459,7 @@
 #define FRONTIER_MONS_BUG_CATCHER_1_EXTRA(species1, species2) \
     FRONTIER_MON_CATERPIE,      \
     FRONTIER_MON_WEEDLE,        \
-    FRONTIER_MON_WURMPLE,       \
+    FRONTIER_MON_PIGNITE,       \
     FRONTIER_MON_##species1,    \
     FRONTIER_MON_##species2,    \
     FRONTIER_MON_SHEDINJA,      \
