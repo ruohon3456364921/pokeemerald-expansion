@@ -7715,7 +7715,7 @@ static u32 GetBattlerTypeCount(enum BattlerId battler)
     return count;
 }
 
-static inline uq4_12_t GetSameTypeAttackBonusModifier(struct DamageContext *ctx)
+uq4_12_t GetSameTypeAttackBonusModifier(struct DamageContext *ctx)
 {
     if (ctx->moveType != TYPE_MYSTERY)
     {
@@ -7799,7 +7799,8 @@ uq4_12_t GetMoveAgainstProtectionModifier(struct DamageContext *ctx)
 
     // Unseen Fist
     u32 protected = gProtectStructs[ctx->battlerDef].protected;
-    if (GetProtectType(protected) == PROTECT_TYPE_SINGLE && protected != PROTECT_MAX_GUARD
+    enum ProtectType protectType = GetProtectType(protected);
+    if (protectType == PROTECT_TYPE_SINGLE && protected != PROTECT_MAX_GUARD
          && ctx->abilities[ctx->battlerAtk] == ABILITY_UNSEEN_FIST
          && GetConfig(B_UNSEEN_FIST_PIERCING_DRILL) >= GEN_CHAMPIONS)
         return UQ_4_12(0.6);

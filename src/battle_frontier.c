@@ -18,6 +18,7 @@
 #include "task.h"
 #include "text.h"
 #include "trainer_util.h"
+#include "constants/battle_tent_mons.h"
 #include "constants/abilities.h"
 #include "constants/battle_frontier.h"
 #include "constants/battle_frontier_mons.h"
@@ -334,7 +335,7 @@ static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCo
             break;
 
         chosenMonIndices[i] = monId;
-        CreateFacilityMon(&gFacilityTrainerMons[monId], level, fixedIV, otID, 0, &gParties[trainer][i]);
+        CreateFacilityMon(&gParties[trainer][i], &generator, monId);
         i++;
     }
 }
@@ -423,4 +424,87 @@ void CreateFacilityMon(struct Pokemon *dst, struct FacilityMonGenerator *generat
 
     SetMonData(dst, MON_DATA_POKEBALL, &ball);
     CalculateMonStats(dst);
+}
+
+void PickRandomFacilityMons(struct FacilityMonGenerator *generator, u16 trainerId, u16 *dest)
+{
+    u16 bfMonCount;
+    const u16 *monSet = NULL;
+    s32 i = 0;
+    if (trainerId != 0xFFFF)
+    {
+        monSet = generator->frontierTrainerList[trainerId].monSet;
+        for (bfMonCount = 0; monSet[bfMonCount] != 0xFFFF; bfMonCount++)
+            ;
+    }
+
+    while (i != generator->partySize)
+    {
+        u16 monId;
+        if (monSet == NULL)
+        {
+            if (generator->lvlMode != FRONTIER_LVL_TENT)
+                monId = GetFactoryMonId(generator, i);
+            else
+                monId = RandomUniform(RNG_NONE, 0, NUM_SLATEPORT_TENT_MONS - 1);
+        }
+        else
+        {
+            monId = RandomUniform(RNG_NONE, 0, bfMonCount - 1);
+            monId = monSet[monId];
+        }
+
+        bool32 isMonValid = TRUE;
+        enum Species pairSpecies = SPECIES_NONE;
+        for (u32 j = 0; j < i; j++)
+        {
+            if (generator->facilityMonList[dest[j]].species == generator->facilityMonList[monId].species)
+            {
+                if (trainerId != 0xFFFF || pairSpecies)
+                {
+                    isMonValid = FALSE;
+                    break;
+                }
+                else
+                {
+                    pairSpecies = generator->facilityMonList[monId].species;
+                }
+            }
+            if (!generator->facilityMonList[monId].heldItem)
+                break;
+            if (generator->facilityMonList[dest[j]].heldItem == generator->facilityMonList[monId].heldItem)
+            {
+                isMonValid = FALSE;
+                break;
+            }
+        }
+        if (generator->facility == FRONTIER_FACILITY_FACTORY)
+        {
+            if (generator->facilityMonList[monId].species == SPECIES_UNOWN)
+                isMonValid = FALSE;
+
+            for (u32 j = 0; j < 2 * FRONTIER_PARTY_SIZE; j++)
+            {
+                if (generator->facilityMonList[monId].species == generator->facilityMonList[gSaveBlock2Ptr->frontier.rentalMons[j].monId].species)
+                {
+                    isMonValid = FALSE;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            if (generator->lvlMode == FRONTIER_MAX_LEVEL_50 && monId > FRONTIER_MONS_HIGH_TIER)
+                isMonValid = FALSE;
+        }
+        if (isMonValid)
+        {
+            dest[i] = monId;
+            i++;
+        }
+        else if (pairSpecies == generator->facilityMonList[monId].species)
+        {
+            pairSpecies = SPECIES_NONE;
+        }
+    }
 }

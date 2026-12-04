@@ -32,7 +32,7 @@ BattleFrontier_Lounge4_EventScript_MoveTutorChooseMon::
 	msgbox BattleFrontier_Lounge4_Text_MoveTutorWhichMon, MSGBOX_DEFAULT
 	chooseboxmon SELECT_PC_MON_MOVE_RELEARNER
 	waitstate
-	goto_if_eq VAR_0x8004, PARTY_NOTHING_CHOSEN, BattleFrontier_Lounge4_EventScript_MoveTutorComeAgain
+	goto_if_eq VAR_0x8004, PARTY_SLOT_CANCEL, BattleFrontier_Lounge4_EventScript_MoveTutorComeAgain
 	special IsSelectedMonEgg
 	goto_if_eq VAR_RESULT, TRUE, BattleFrontier_Lounge4_EventScript_MoveTutorCantTeachEgg
 	special Special_HasMoveToRelearn

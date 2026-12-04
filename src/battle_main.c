@@ -2899,25 +2899,24 @@ static void ClearSetDataOnLeave(enum BattlerId battlerLeavingField)
     gActionSelectionCursor[battlerLeavingField] = 0;
     gMoveSelectionCursor[battlerLeavingField] = 0;
 
-    gProtectStructs[battler].quash = FALSE;
-    gProtectStructs[battler].noValidMoves = FALSE;
-    gProtectStructs[battler].helpingHand = 0;
-    gProtectStructs[battler].bounceMove = FALSE;
-    gProtectStructs[battler].stealMove = FALSE;
-    gProtectStructs[battler].chargingTurn = FALSE;
-    gProtectStructs[battler].fleeType = 0;
-    gProtectStructs[battler].statRaised = FALSE;
-    gProtectStructs[battler].pranksterElevated = FALSE;
-    gSpecialStatuses[battler].queuedSwitch = NO_QUEUED_SWITCH;
-    gSpecialStatuses[battler].shellBellEmergencyExit = FALSE;
-    gBattleStruct->battlerState[battler].eeTransferPending = FALSE;
-    gBattleStruct->battlerState[battler].eeTransferDamage = 0;
-    gBattleStruct->battlerState[battler].isFirstTurn = 2;
-    gBattleStruct->battlerState[battler].stompingTantrumTimer = 0;
-    gBattleStruct->battlerState[battler].canPickupItem = FALSE;
-    gBattleStruct->battlerState[battler].wasAboveHalfHp = gBattleMons[battler].hp > gBattleMons[battler].maxHP / 2;
-    gBattleStruct->choicedMove[battler] = MOVE_NONE;
-    gBattleStruct->palaceFlags &= ~(1u << battler);
+    gProtectStructs[battlerLeavingField].quash = FALSE;
+    gProtectStructs[battlerLeavingField].noValidMoves = FALSE;
+    gProtectStructs[battlerLeavingField].helpingHand = 0;
+    gProtectStructs[battlerLeavingField].bounceMove = FALSE;
+    gProtectStructs[battlerLeavingField].stealMove = FALSE;
+    gProtectStructs[battlerLeavingField].fleeType = 0;
+    gProtectStructs[battlerLeavingField].statRaised = FALSE;
+    gProtectStructs[battlerLeavingField].pranksterElevated = FALSE;
+    gSpecialStatuses[battlerLeavingField].queuedSwitch = NO_QUEUED_SWITCH;
+    gSpecialStatuses[battlerLeavingField].shellBellEmergencyExit = FALSE;
+    gBattleStruct->battlerState[battlerLeavingField].eeTransferPending = FALSE;
+    gBattleStruct->battlerState[battlerLeavingField].eeTransferDamage = 0;
+    gBattleStruct->battlerState[battlerLeavingField].isFirstTurn = 2;
+    gBattleStruct->battlerState[battlerLeavingField].stompingTantrumTimer = 0;
+    gBattleStruct->battlerState[battlerLeavingField].canPickupItem = FALSE;
+    gBattleStruct->battlerState[battlerLeavingField].wasAboveHalfHp = gBattleMons[battlerLeavingField].hp > gBattleMons[battlerLeavingField].maxHP / 2;
+    gBattleStruct->choicedMove[battlerLeavingField] = MOVE_NONE;
+    gBattleStruct->palaceFlags &= ~(1u << battlerLeavingField);
 
     gLastMoves[battlerLeavingField] = MOVE_NONE;
     gLastLandedMoves[battlerLeavingField] = MOVE_NONE;
@@ -2929,7 +2928,7 @@ static void ClearSetDataOnLeave(enum BattlerId battlerLeavingField)
 
     for (u32 side = 0; side < NUM_BATTLE_SIDES; side++)
     {
-        // User of sticky web fainted, so reset the stored battler ID
+        // User of sticky web fainted, so reset the stored battlerLeavingField ID
         if (gSideTimers[side].stickyWebBattlerId == battlerLeavingField)
             gSideTimers[side].stickyWebBattlerId = 0xFF;
     }

@@ -146,6 +146,7 @@ struct SpecialStatus
     u8 teraShellAbilityDone:1;
     u8 backUpTarget:3;
     u8 selfAbsorbTriggered:1; // 本回合行动内自触发吸收类特性是否已触发（整招一次）
+    u8 synchronize:1;
     // End of byte
     enum QueuedSwitch queuedSwitch;
     struct StatStages statStageQueue[NUM_BATTLE_STATS];
@@ -554,7 +555,9 @@ struct BattlerState
     u16 originalBattlerPartyId:4;
     u16 isFirstTurn:2; // Starts at 2 on switch in and counts down during end turn
     u16 bondPowerUsed:1; // Bond Power already activated this battle
-    u16 padding:6;
+    u16 toxicChainActivates:1;
+    u16 substituteBlocked:1;
+    u16 padding:4;
     // End of Word
 };
 
@@ -594,6 +597,7 @@ struct EventStates
     u32 moveEndBlock:8;
     enum StatChangeResolution resolution:8;
     u32 sporeAirAnnounced:1;
+    enum FaintedEffectsBlock faintedEffects;
 };
 
 // Cleared at the beginning of the battle. Fields need to be cleared when needed manually otherwise.
@@ -870,6 +874,7 @@ static inline bool32 IsBattleMoveStatus(enum Move move)
 //       in include/constants/battle_script_commands.h
 struct BattleScripting
 {
+    s32 savedDmg;
     s32 unused_0x00;
     s32 unused_0x04;
     u8 multihitString[6];

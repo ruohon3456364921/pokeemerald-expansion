@@ -1006,7 +1006,7 @@ static bool32 HandleEndTurnYawn(struct BattleCalcValues *cv, enum BattlerId batt
     return effect;
 }
 
-static bool32 HandleEndTurnBondPower(enum BattlerId battler)
+static bool32 HandleEndTurnBondPower(struct BattleCalcValues *cv, enum BattlerId battler)
 {
     bool32 effect = FALSE;
 
@@ -1027,7 +1027,7 @@ static bool32 HandleEndTurnBondPower(enum BattlerId battler)
     return effect;
 }
 
-static bool32 HandleEndTurnPerishSong(enum BattlerId battler)
+static bool32 HandleEndTurnPerishSong(struct BattleCalcValues *cv, enum BattlerId battler)
 {
     bool32 effect = FALSE;
 
@@ -1606,7 +1606,7 @@ static enum BattlerId GetSporeSourceBattler(enum BattlerId battler)
 }
 
 // Spores spread at the end of every turn, affecting every other battler on the field.
-static bool32 HandleEndTurnEffectSpore(enum BattlerId battler)
+static bool32 HandleEndTurnEffectSpore(struct BattleCalcValues *cv, enum BattlerId battler)
 {
     bool32 effect = FALSE;
     enum BattlerId sporeSource;
@@ -1692,7 +1692,7 @@ NO_STATUS:
     return effect;
 }
 
-static bool32 (*const sEndTurnEffectHandlers[])(enum BattlerId battler) =
+static bool32 (*const sEndTurnEffectHandlers[])(struct BattleCalcValues *cv, enum BattlerId battler) =
 {
     [ENDTURN_ORDER] = HandleEndTurnOrder,
     [ENDTURN_VARIOUS] = HandleEndTurnVarious,

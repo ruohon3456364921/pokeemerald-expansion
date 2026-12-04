@@ -138,11 +138,14 @@ enum PartyBattleOrder
 #define ROAMER_COUNT 1 // Number of maximum concurrent active roamers
 
 // Bag constants
-#define BAG_ITEMS_COUNT 120
-#define BAG_KEYITEMS_COUNT 80
-#define BAG_POKEBALLS_COUNT 30
-#define BAG_TMHM_COUNT 64
-#define BAG_BERRIES_COUNT 46
+enum BagCounts
+{
+    BAG_ITEMS_COUNT = 120,
+    BAG_KEYITEMS_COUNT = 80,
+    BAG_POKEBALLS_COUNT = 30,
+    BAG_TMHM_COUNT = 64,
+    BAG_BERRIES_COUNT = 46,
+};
 
 // Number of facilities for Ranking Hall.
 // 7 facilities for single mode + tower double mode + tower multi mode.
