@@ -136,7 +136,8 @@ struct SpecialStatus
     u8 critMessagePrinted:1;
     u8 protectMessagePrinted:1;
     u8 ateBerry:1;
-    u8 padding:4;
+    u8 selfAbsorbTriggered:1; // 本回合行动内自触发吸收类特性是否已触发（整招一次）
+    u8 padding:3;
 
     u8 gemParam:7;
     u8 gemBoost:1;
@@ -145,7 +146,6 @@ struct SpecialStatus
     u8 multiHitOn:1;
     u8 teraShellAbilityDone:1;
     u8 backUpTarget:3;
-    u8 selfAbsorbTriggered:1; // 本回合行动内自触发吸收类特性是否已触发（整招一次）
     u8 synchronize:1;
     // End of byte
     enum QueuedSwitch queuedSwitch;

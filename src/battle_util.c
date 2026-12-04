@@ -496,6 +496,10 @@ void HandleAction_UseMove(void)
         return;
     }
 
+    // 吸收类自触发特性（蓄电/储水/食土/避雷针/引水/食草/电气引擎/引火）：
+    // 每次出招重新允许触发一次，保证整招（含多段、多目标）只结算一次。
+    gSpecialStatuses[gBattlerAttacker].selfAbsorbTriggered = FALSE;
+
     enum Gimmick gimmick = GetActiveGimmick(gBattlerAttacker);
     gCurrMovePos = gChosenMovePos = gBattleStruct->chosenMovePositions[gBattlerAttacker];
 
@@ -4284,16 +4288,16 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
         switch (gLastUsedAbility) // Should always reset battler to gBattlerAttacker to have correct gBattlerAbility at the end
         {
         case ABILITY_RIVALRY:
-            if (IsBattlerAlive(gBattlerTarget)
-             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
-             && !IsBattlerAlly(gBattlerAttacker, gBattlerTarget)
-             && AreBattlersOfOppositeGender(gBattlerAttacker, gBattlerTarget)
-             && !gBattleMons[gBattlerTarget].volatiles.infatuation
-             && !IsAbilityAndRecord(gBattlerTarget, GetBattlerAbility(gBattlerTarget), ABILITY_OBLIVIOUS)
-             && !IsAbilityOnSide(gBattlerTarget, ABILITY_AROMA_VEIL))
+            if (IsBattlerAlive(battler)
+             && IsBattlerTurnDamaged(battler, EXCLUDING_SUBSTITUTES)
+             && !IsBattlerAlly(gBattlerAttacker, battler)
+             && AreBattlersOfOppositeGender(gBattlerAttacker, battler)
+             && !gBattleMons[battler].volatiles.infatuation
+             && !IsAbilityAndRecord(battler, GetBattlerAbility(battler), ABILITY_OBLIVIOUS)
+             && !IsAbilityOnSide(battler, ABILITY_AROMA_VEIL))
             {
                 gBattlerAbility = gBattlerAttacker;
-                gBattleMons[gBattlerTarget].volatiles.infatuation = INFATUATED_WITH(gBattlerAttacker);
+                gBattleMons[battler].volatiles.infatuation = INFATUATED_WITH(gBattlerAttacker);
                 BattleScriptCall(BattleScript_RivalryInfatuates);
                 effect++;
             }
@@ -4315,13 +4319,13 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
             }
             break;
         case ABILITY_STATIC:
-            if (IsBattlerAlive(gBattlerTarget)
-             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(gBattlerTarget))
-             && CanBeParalyzed(gBattlerAttacker, gBattlerTarget, GetBattlerAbility(gBattlerTarget))
-             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
+            if (IsBattlerAlive(battler)
+             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(battler))
+             && CanBeParalyzed(gBattlerAttacker, battler, GetBattlerAbility(battler))
+             && IsBattlerTurnDamaged(battler, EXCLUDING_SUBSTITUTES)
              && RandomPercentage(RNG_STATIC, 20))
             {
-                gEffectBattler = gBattlerTarget;
+                gEffectBattler = battler;
                 gBattleScripting.battler = gBattlerAttacker;
                 gBattleScripting.moveEffect = MOVE_EFFECT_PARALYSIS;
                 PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);
@@ -4330,13 +4334,13 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
             }
             break;
         case ABILITY_POISON_POINT:
-            if (IsBattlerAlive(gBattlerTarget)
-             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(gBattlerTarget))
-             && CanBePoisoned(gBattlerAttacker, gBattlerTarget, gLastUsedAbility, GetBattlerAbility(gBattlerTarget))
-             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
+            if (IsBattlerAlive(battler)
+             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(battler))
+             && CanBePoisoned(gBattlerAttacker, battler, gLastUsedAbility, GetBattlerAbility(battler))
+             && IsBattlerTurnDamaged(battler, EXCLUDING_SUBSTITUTES)
              && RandomPercentage(RNG_POISON_POINT, 20))
             {
-                gEffectBattler = gBattlerTarget;
+                gEffectBattler = battler;
                 gBattleScripting.battler = gBattlerAttacker;
                 gBattleScripting.moveEffect = MOVE_EFFECT_POISON;
                 PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);
@@ -4345,13 +4349,13 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
             }
             break;
         case ABILITY_FLAME_BODY:
-            if (IsBattlerAlive(gBattlerTarget)
-             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(gBattlerTarget))
-             && CanBeBurned(gBattlerAttacker, gBattlerTarget, GetBattlerAbility(gBattlerTarget))
-             && IsBattlerTurnDamaged(gBattlerTarget, EXCLUDING_SUBSTITUTES)
+            if (IsBattlerAlive(battler)
+             && !IsMoveEffectBlockedByTarget(GetBattlerAbility(battler))
+             && CanBeBurned(gBattlerAttacker, battler, GetBattlerAbility(battler))
+             && IsBattlerTurnDamaged(battler, EXCLUDING_SUBSTITUTES)
              && RandomPercentage(RNG_FLAME_BODY, 20))
             {
-                gEffectBattler = gBattlerTarget;
+                gEffectBattler = battler;
                 gBattleScripting.battler = gBattlerAttacker;
                 gBattleScripting.moveEffect = MOVE_EFFECT_BURN;
                 PREPARE_ABILITY_BUFFER(gBattleTextBuff1, gLastUsedAbility);

@@ -228,20 +228,61 @@ static bool8 IsFrontierMonUsable(u16 monId, u8 level, const u16 *chosenMonIndice
     return TRUE;
 }
 
+u16 GetRandomFrontierPoolMon(const struct BattleFrontierTrainer *trainer, u8 level)
+{
+    const u8 *poolIds = trainer->poolIds;
+    u8 retry;
+
+    for (retry = 0; retry < FRONTIER_POOL_CHOOSE_RETRIES; retry++)
+    {
+        const u16 *pool = sFrontierPools[poolIds[Random() % FRONTIER_POOL_REFS]];
+        u8 poolSize;
+        u16 monId;
+
+        if (pool[0] == POOL_EMPTY)
+            continue;
+
+        poolSize = GetFrontierPoolSize(pool);
+        monId = pool[Random() % poolSize];
+
+        if ((level == FRONTIER_MAX_LEVEL_50 || level == 20) && monId > FRONTIER_MONS_HIGH_TIER)
+            continue;
+
+        return monId;
+    }
+
+    for (retry = 0; retry < FRONTIER_POOL_FALLBACK_RETRIES; retry++)
+    {
+        const u16 *pool = sFrontierPools[Random() % FRONTIER_POOL_COUNT];
+        u8 poolSize;
+        u16 monId;
+
+        if (pool[0] == POOL_EMPTY)
+            continue;
+
+        poolSize = GetFrontierPoolSize(pool);
+        monId = pool[Random() % poolSize];
+
+        if ((level == FRONTIER_MAX_LEVEL_50 || level == 20) && monId > FRONTIER_MONS_HIGH_TIER)
+            continue;
+
+        return monId;
+    }
+
+    return 0xFFFF;
+}
+
 static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCount)
 {
     s32 i;
     u16 chosenMonIndices[MAX_FRONTIER_PARTY_SIZE];
     u8 level = SetFacilityPtrsGetLevel();
-    u8 fixedIV = 0;
     u8 retry;
-    u32 otID = 0;
 
     struct FacilityMonGenerator generator = GetFacilityMonGenerator(trainerId);
     if (trainerId < FRONTIER_TRAINERS_COUNT)
     {
-        // Normal battle frontier trainer.
-        fixedIV = GetFrontierTrainerFixedIvs(trainerId);
+        // Normal battle frontier trainer; generator already carries fixed IVs and OTID.
     }
     else if (trainerId == TRAINER_EREADER)
     {
@@ -285,16 +326,19 @@ static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCo
     // then draw a single mon from that pool. If the trainer's pools are empty
     // or exhausted, fall back to any non-empty pool.
     i = 0;
-    otID = Random32();
     while (i != monCount)
     {
-        const u8 *poolIds = gFacilityTrainers[trainerId].poolIds;
+        // Special ids (e.g. TRAINER_FRONTIER_BRAIN in the Factory) are not
+        // entries of the trainer table, so they fall back to any pool.
+        const struct BattleFrontierTrainer *poolTrainer = (trainerId < FRONTIER_TRAINERS_COUNT) ? &gFacilityTrainers[trainerId] : NULL;
         u16 monId = 0xFFFF;
         bool8 found = FALSE;
 
         for (retry = 0; retry < FRONTIER_POOL_CHOOSE_RETRIES; retry++)
         {
-            const u16 *pool = sFrontierPools[poolIds[Random() % FRONTIER_POOL_REFS]];
+            const u16 *pool = (poolTrainer != NULL)
+                ? sFrontierPools[poolTrainer->poolIds[Random() % FRONTIER_POOL_REFS]]
+                : sFrontierPools[Random() % FRONTIER_POOL_COUNT];
             u8 poolSize;
 
             if (pool[0] == POOL_EMPTY)
@@ -434,24 +478,35 @@ void PickRandomFacilityMons(struct FacilityMonGenerator *generator, u16 trainerI
     if (trainerId != 0xFFFF)
     {
         monSet = generator->frontierTrainerList[trainerId].monSet;
-        for (bfMonCount = 0; monSet[bfMonCount] != 0xFFFF; bfMonCount++)
-            ;
+        if (monSet != NULL)
+        {
+            for (bfMonCount = 0; monSet[bfMonCount] != 0xFFFF; bfMonCount++)
+                ;
+        }
     }
 
     while (i != generator->partySize)
     {
         u16 monId;
-        if (monSet == NULL)
-        {
-            if (generator->lvlMode != FRONTIER_LVL_TENT)
-                monId = GetFactoryMonId(generator, i);
-            else
-                monId = RandomUniform(RNG_NONE, 0, NUM_SLATEPORT_TENT_MONS - 1);
-        }
-        else
+        if (monSet != NULL)
         {
             monId = RandomUniform(RNG_NONE, 0, bfMonCount - 1);
             monId = monSet[monId];
+        }
+        else if (trainerId != 0xFFFF)
+        {
+            // The trainer table uses archetype pools and has no monSet.
+            monId = GetRandomFrontierPoolMon(&generator->frontierTrainerList[trainerId], generator->partyLevel);
+            if (monId == 0xFFFF)
+                break;
+        }
+        else if (generator->lvlMode != FRONTIER_LVL_TENT)
+        {
+            monId = GetFactoryMonId(generator, i);
+        }
+        else
+        {
+            monId = RandomUniform(RNG_NONE, 0, NUM_SLATEPORT_TENT_MONS - 1);
         }
 
         bool32 isMonValid = TRUE;

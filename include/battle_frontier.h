@@ -32,6 +32,7 @@ void DoFacilityTrainerBattle(struct ScriptContext *ctx);
 void FillFrontierTrainerParty(u8 monsCount);
 void FillFrontierTrainersParties(u8 monsCount);
 void PickRandomFacilityMons(struct FacilityMonGenerator *generator, u16 trainerId, u16 *dest);
+u16 GetRandomFrontierPoolMon(const struct BattleFrontierTrainer *trainer, u8 level);
 void CreateFacilityMon(struct Pokemon *dst, struct FacilityMonGenerator *generator, u16 monIndex);
 
 #endif // GUARD_BATTLE_FRONTIER_H

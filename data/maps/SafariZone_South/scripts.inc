@@ -15,6 +15,7 @@ SafariZone_South_EventScript_EnterSafariZone::
 	waitmovement 0
 	setobjectxyperm LOCALID_SAFARI_EXIT_ATTENDANT, 32, 34
 	setvar VAR_TEMP_0, 0
+	setvar VAR_SAFARI_WARP_STATE, 0
 	releaseall
 	end
 
@@ -89,8 +90,7 @@ SafariZone_South_EventScript_ExitEarlyEast::
 	end
 
 SafariZone_South_EventScript_Exit::
-	setvar VAR_SAFARI_WARP_STATE, SAFARI_WARP_MANUAL_EXIT
-	safari_exit
+	setvar VAR_SAFARI_WARP_STATE, 0
 	warpdoor MAP_ROUTE121_SAFARI_ZONE_ENTRANCE, 2, 5
 	waitstate
 	end

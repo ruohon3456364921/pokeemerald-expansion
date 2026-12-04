@@ -3208,7 +3208,12 @@ u16 GetRandomFrontierMonFromSet(u16 trainerId)
     u8 level = SetFacilityPtrsGetLevel();
     const u16 *monSet = gFacilityTrainers[trainerId].monSet;
     u8 numMons = 0;
-    u32 monId = monSet[numMons];
+    u32 monId;
+
+    if (monSet == NULL)
+        return GetRandomFrontierPoolMon(&gFacilityTrainers[trainerId], level);
+
+    monId = monSet[numMons];
 
     while (monId != 0xFFFF)
     {

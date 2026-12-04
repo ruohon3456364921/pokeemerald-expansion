@@ -117,7 +117,7 @@ Route121_SafariZoneEntrance_EventScript_EntranceCounterTrigger::
 	call Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon
 	applymovement LOCALID_PLAYER, Route121_SafariZoneEntrance_Movement_EnterSafariZone
 	waitmovement 0
-	setvar VAR_SAFARI_WARP_STATE, 2
+	setvar VAR_SAFARI_WARP_STATE, SAFARI_WARP_ENTERING
 	clearflag FLAG_GOOD_LUCK_SAFARI_ZONE
 	warp MAP_SAFARI_ZONE_SOUTH, 32, 33
 	waitstate

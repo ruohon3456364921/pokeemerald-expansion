@@ -346,7 +346,7 @@ static enum CancelerResult CancelerFlinch(struct BattleCalcValues *cv)
     }
 
     // 压迫感：只有一侧存在压迫感时，对面出招前有概率畏缩
-    if (GetBattlerAbility(cv->battlerAtk) != ABILITY_INNER_FOCUS
+    if (cv->abilities[cv->battlerAtk] != ABILITY_INNER_FOCUS
      && GetActiveGimmick(cv->battlerAtk) != GIMMICK_DYNAMAX)
     {
         u32 selfPressure = 0;
@@ -354,7 +354,7 @@ static enum CancelerResult CancelerFlinch(struct BattleCalcValues *cv)
 
         for (u32 i = 0; i < gBattlersCount; i++)
         {
-            if (!IsBattlerAlive(i) || GetBattlerAbility(i) != ABILITY_PRESSURE)
+            if (!IsBattlerAlive(i) || cv->abilities[i] != ABILITY_PRESSURE)
                 continue;
             if (IsBattlerAlly(i, cv->battlerAtk))
                 selfPressure++;
