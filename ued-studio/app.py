@@ -696,6 +696,8 @@ class AppState:
             parsed = FRLIB.read_mons(text)
         elif rel == FRLIB.TRAINERS_FILE:
             parsed = FRLIB.read_trainers(text)
+        elif rel == FRLIB.POOLS_FILE:
+            parsed = FRLIB.read_array_pools(text)
         else:
             parsed = FRLIB.read_pools(text)
         cache[rel] = (key, text, parsed)
@@ -749,36 +751,194 @@ class AppState:
                 balls.append({"v": sym, "label": self.BALL_CN[key]})
         return {"natures": natures, "balls": balls}
 
+    def _pool_texts(self):
+        import frontier as FRLIB
+        _, arrays = self._frontier_cached(FRLIB.POOLS_FILE)
+        _, macros = self._frontier_cached(FRLIB.POOL_MACROS_FILE)
+        return arrays, macros
+
+    def frontier_meta(self) -> dict:
+        import frontier as FRLIB
+        text, arrays = self._frontier_cached(FRLIB.POOLS_FILE)
+        refs = FRLIB.FRONTIER_POOL_REFS
+        try:
+            with open(os.path.join(self.project, "include/battle_frontier.h"), "rb") as fh:
+                refs = FRLIB.read_pool_refs(fh.read().decode("utf-8"), refs)
+        except OSError:
+            pass
+        high = 0
+        try:
+            path = os.path.join(self.project, "include/constants/battle_frontier_mons.h")
+            with open(path, "rb") as fh:
+                m = re.search(r'#define\s+FRONTIER_MONS_HIGH_TIER\s+(\d+)',
+                              fh.read().decode("utf-8"))
+            high = int(m.group(1)) if m else 0
+        except OSError:
+            pass
+        return {"poolCount": FRLIB.read_pool_count(text) or len(arrays),
+                "refs": refs, "highTier": high,
+                "poolFile": FRLIB.POOLS_FILE, "macroFile": FRLIB.POOL_MACROS_FILE}
+
+    def _mon_index(self) -> dict:
+        """FRONTIER_MON_* -> 编号（用于「50 级模式会跳过」的提示）。"""
+        cache = getattr(self, "_mon_index_cache", None)
+        if cache is not None:
+            return cache
+        import frontier as FRLIB
+        out = {}
+        try:
+            with open(os.path.join(self.project, FRLIB.MONS_CONST_FILE), "rb") as fh:
+                text = fh.read().decode("utf-8")
+            for m in re.finditer(r'#define\s+(FRONTIER_MON_[A-Z0-9_]+)\s+(\d+)\b', text):
+                out[m.group(1)] = int(m.group(2))
+        except OSError:
+            pass
+        self._mon_index_cache = out
+        return out
+
+    def _pool_expanded(self, pool) -> list:
+        """数组池 / 宏名 -> 展开后的 FRONTIER_MON_* 列表（带缓存）。"""
+        import frontier as FRLIB
+        cache = getattr(self, "_pool_expand_cache", None) or {}
+        name = pool["name"]
+        if name in cache:
+            return cache[name]
+        macro_map = {p["name"]: list(p["members"]) for p in self._pool_texts()[1]}
+        out = []
+        for tok in (pool.get("members") or []):
+            if tok.startswith("FRONTIER_MONS_"):
+                sub = None
+                if "(" in tok:
+                    sub = FRLIB.expand_func_pool(tok, {}, [])
+                else:
+                    sub = list(macro_map.get(tok, []))
+                out.extend(sub if sub else [tok])
+            else:
+                out.append(tok)
+        cache[name] = out
+        self._pool_expand_cache = cache
+        return out
+
     def frontier_state(self) -> dict:
         import frontier as FRLIB
         _, mons = self._frontier_cached(FRLIB.MONS_FILE)
         _, trainers = self._frontier_cached(FRLIB.TRAINERS_FILE)
-        pools_text, pools = self._frontier_cached(FRLIB.POOLS_FILE)
-        pool_map = {p["name"]: p["members"] for p in pools}
-        func_pools = FRLIB.read_func_pools(pools_text)
+        arrays, macros = self._pool_texts()
+        meta = self.frontier_meta()
+        high = meta["highTier"]
+        idx = self._mon_index()
+        pool_rows = []
+        for p in arrays:
+            expanded = [x for x in self._pool_expanded(p)
+                        if re.match(r'^FRONTIER_MON_[A-Z0-9_]+$', x)]
+            pool_rows.append({
+                "name": p["name"], "id": p["id"], "kind": "array",
+                "members": p["members"], "count": len(p["members"]),
+                "expanded": len(expanded), "empty": not p["members"],
+                "highTier": (sum(1 for x in expanded if idx.get(x, 0) > high)
+                             if high else 0),
+            })
+        macro_rows = []
+        for m in macros:
+            macro_rows.append({"name": m["name"], "kind": "macro",
+                               "count": len(m["members"]),
+                               "members": m["members"]})
         mon_list = []
         for b in mons:
             view = FRLIB.mon_view(b)
             mon_list.append({"symbol": view["symbol"], "species": view["species"],
                              "nature": view["nature"]})
+        pool_by_id = {p["id"]: p for p in arrays}
         tr_list = []
         for t in trainers:
-            members = t["members"]
-            if t["monSetKind"] == "pool":
-                members = pool_map.get(t["pool"], [])
-            elif t["monSetKind"] == "macro":
-                members = FRLIB.expand_func_pool(
-                    t["pool"], func_pools, pools) or []
+            ids = t["poolIds"]
+            seen, empty = [], True
+            for pid in ids:
+                p = pool_by_id.get(pid)
+                if p is None or not p["members"]:
+                    continue
+                empty = False
+                for x in self._pool_expanded(p):
+                    if x not in seen:
+                        seen.append(x)
             tr_list.append({"symbol": t["symbol"], "name": t["name"],
                             "facilityClass": t["facilityClass"],
-                            "pool": t["pool"], "kind": t["monSetKind"],
-                            "count": len(members)})
+                            "poolIds": ids, "kind": t["monSetKind"],
+                            "count": len(seen), "allEmpty": empty})
         enums = self.frontier_enums()
         return {"mons": mon_list, "trainers": tr_list,
                 "natures": enums["natures"], "balls": enums["balls"],
-                "pools": [{"name": p["name"], "count": len(p["members"]),
-                           "func": p["name"] in FRLIB.read_func_pools(pools_text)}
-                          for p in pools]}
+                "pools": pool_rows, "macros": macro_rows, "meta": meta}
+
+    def frontier_trainer(self, symbol: str) -> dict:
+        import frontier as FRLIB
+        _, trainers = self._frontier_cached(FRLIB.TRAINERS_FILE)
+        arrays, _ = self._pool_texts()
+        t = next((x for x in trainers if x["symbol"] == symbol), None)
+        if t is None:
+            raise NativeError("找不到开拓区训练家 %s" % symbol)
+        pool_by_id = {p["id"]: p for p in arrays}
+        rows, preview, seen = [], [], set()
+        for pid in t["poolIds"]:
+            p = pool_by_id.get(pid)
+            if p is None:
+                rows.append({"id": pid, "name": "", "count": 0,
+                             "empty": True, "missing": True})
+                continue
+            expanded = self._pool_expanded(p)
+            rows.append({"id": pid, "name": p["name"], "count": len(expanded),
+                         "empty": not p["members"], "members": p["members"][:6]})
+            for x in expanded:
+                if x not in seen:
+                    seen.add(x)
+                    preview.append(x)
+        return {"symbol": t["symbol"], "name": t["name"],
+                "facilityClass": t["facilityClass"], "kind": "poolIds",
+                "poolIds": t["poolIds"], "pools": rows,
+                "preview": preview[:300], "previewCount": len(preview)}
+
+    def frontier_mon(self, symbol: str) -> dict:
+        import frontier as FRLIB
+        _, mons = self._frontier_cached(FRLIB.MONS_FILE)
+        b = next((x for x in mons if x["symbol"] == symbol), None)
+        if b is None:
+            raise NativeError("找不到开拓区宝可梦 %s" % symbol)
+        return FRLIB.mon_view(b)
+
+    def frontier_pool(self, name: str) -> dict:
+        import frontier as FRLIB
+        if name.startswith("sFrontierPool_"):
+            arrays, _ = self._pool_texts()
+            p = next((x for x in arrays if x["name"] == name), None)
+            if p is None:
+                raise NativeError("找不到池 %s" % name)
+            expanded = self._pool_expanded(p)
+            expansions = {}
+            for tok in p["members"]:
+                if tok.startswith("FRONTIER_MONS_"):
+                    expansions[tok] = len(self._pool_expanded(
+                        {"name": tok, "members": [tok]}))
+            idx = self._mon_index()
+            high = self.frontier_meta()["highTier"]
+            return {"name": p["name"], "id": p["id"], "kind": "array",
+                    "file": FRLIB.POOLS_FILE, "members": p["members"],
+                    "expanded": expanded, "expansions": expansions,
+                    "highTier": (sum(1 for x in expanded
+                                     if idx.get(x, 0) > high) if high else 0),
+                    "func": False}
+        pools_text, pools = self._frontier_cached(FRLIB.POOL_MACROS_FILE)
+        func_pools = FRLIB.read_func_pools(pools_text)
+        p = next((x for x in pools if x["name"] == name), None)
+        if p is None:
+            raise NativeError("找不到池 %s" % name)
+        expansions = {}
+        for tok in p["members"]:
+            if tok.startswith("FRONTIER_MONS_"):
+                expansions[tok] = len(self._expand_pool(tok, pools, func_pools))
+        return {"name": p["name"], "kind": "macro", "file": FRLIB.POOL_MACROS_FILE,
+                "members": p["members"],
+                "expanded": self._expand_pool(name, pools, func_pools),
+                "expansions": expansions, "func": name in func_pools}
 
     def _expand_pool(self, name: str, pools, func_pools=None, depth=0,
                      seen=None) -> list:
@@ -801,46 +961,6 @@ class AppState:
                 out.append(tok)
         return out
 
-    def frontier_trainer(self, symbol: str) -> dict:
-        import frontier as FRLIB
-        _, trainers = self._frontier_cached(FRLIB.TRAINERS_FILE)
-        pools_text, pools = self._frontier_cached(FRLIB.POOLS_FILE)
-        func_pools = FRLIB.read_func_pools(pools_text)
-        t = next((x for x in trainers if x["symbol"] == symbol), None)
-        if t is None:
-            raise NativeError("找不到开拓区训练家 %s" % symbol)
-        members = t["members"]
-        if t["monSetKind"] in ("pool", "macro"):
-            members = self._expand_pool(t["pool"], pools, func_pools)
-        return {"symbol": t["symbol"], "name": t["name"],
-                "facilityClass": t["facilityClass"], "kind": t["monSetKind"],
-                "pool": t["pool"], "members": members,
-                "raw": t["monSet"]}
-
-    def frontier_mon(self, symbol: str) -> dict:
-        import frontier as FRLIB
-        _, mons = self._frontier_cached(FRLIB.MONS_FILE)
-        b = next((x for x in mons if x["symbol"] == symbol), None)
-        if b is None:
-            raise NativeError("找不到开拓区宝可梦 %s" % symbol)
-        return FRLIB.mon_view(b)
-
-    def frontier_pool(self, name: str) -> dict:
-        import frontier as FRLIB
-        pools_text, pools = self._frontier_cached(FRLIB.POOLS_FILE)
-        func_pools = FRLIB.read_func_pools(pools_text)
-        p = next((x for x in pools if x["name"] == name), None)
-        if p is None:
-            raise NativeError("找不到池 %s" % name)
-        expansions = {}
-        for tok in p["members"]:
-            if tok.startswith("FRONTIER_MONS_"):
-                expansions[tok] = len(self._expand_pool(tok, pools, func_pools))
-        return {"name": p["name"], "members": p["members"],
-                "expanded": self._expand_pool(name, pools, func_pools),
-                "expansions": expansions,
-                "func": name in func_pools}
-
     def frontier_abilities(self, species: str) -> dict:
         """某物种合法的特性候选（读该物种的 .abilities 字段）。"""
         cache = getattr(self, "_ability_cache", None) or {}
@@ -858,6 +978,73 @@ class AppState:
         cache[species] = result
         self._ability_cache = cache
         return result
+
+    def species_moves(self, species: str) -> dict:
+        """该物种可以学会的招式（教学表 ∪ 升级表 ∪ 蛋招表；没有教学条目的形态回退到同族基形）。"""
+        import learnsets as LS
+        cache = getattr(self, "_species_moves_cache", None) or {}
+        if species in cache:
+            return cache[species]
+
+        def collect(sym):
+            doc = self.species(sym)
+            fields = doc.get("fields") or {}
+            moves = set()
+            for kind, block in (("levelup", fields.get("levelUpLearnset", "")),
+                                ("egg", fields.get("eggMoveLearnset", ""))):
+                if not block:
+                    continue
+                try:
+                    parsed = (LS.read_levelup(self.project, block) if kind == "levelup"
+                              else LS.read_egg(self.project, block))
+                except Exception:
+                    parsed = None
+                if parsed:
+                    for item in parsed.get("moves", []):
+                        mv = item.get("move") if isinstance(item, dict) else str(item)
+                        if mv:
+                            moves.add(mv)
+            try:
+                tc = LS.read_teachable(self.project, doc.get("id", ""))
+            except Exception:
+                tc = None
+            if tc and isinstance(tc.get("moves"), list):
+                moves |= {m for m in tc["moves"] if m}
+            return moves
+
+        try:
+            moves = collect(species)
+        except Exception as exc:
+            raise NativeError("读取 %s 的招式表失败: %s" % (species, exc))
+        source = "self"
+        if not moves:
+            for other in (self.forms().get(species) or []):
+                if other == species:
+                    continue
+                try:
+                    moves = collect(other)
+                except Exception:
+                    moves = set()
+                if moves:
+                    source = other
+                    break
+        result = {"species": species, "moves": sorted(moves), "source": source}
+        cache[species] = result
+        self._species_moves_cache = cache
+        return result
+
+    def _check_legal_moves(self, species: str, moves, original=None):
+        """moves 里每一项都必须合法；original 里已有的值允许保留（历史数据不清洗）。"""
+        legal = set(self.species_moves(species)["moves"])
+        original = set(original or [])
+        for mv in moves:
+            mv = (mv or "").strip()
+            if not mv or mv == "MOVE_NONE":
+                continue
+            if mv in legal or mv in original:
+                continue
+            raise NativeError("%s 学不了 %s（不在该物种的升级/蛋/教学招式里）"
+                              % (species, mv))
 
     def add_frontier_mon(self, payload: dict) -> dict:
         """在开拓区宝可梦表末尾新增一条，并同步常量头文件的编号与总数。"""
@@ -885,6 +1072,7 @@ class AppState:
                 "ball": payload.get("ball") or "BALL_POKE",
                 "ability": (payload.get("ability") or "").strip()}
         FRLIB.validate_mon_change("moves", "{%s}" % ", ".join(view["moves"]))
+        self._check_legal_moves(species, view["moves"])
         for key in ("heldItem", "nature", "ball", "ability"):
             if view[key]:
                 FRLIB.validate_mon_change(key, view[key])
@@ -920,6 +1108,8 @@ class AppState:
                 raise NativeError("%s（已回滚 %d 个文件）" % (exc, restored))
             raise NativeError(str(exc))
         self._frontier_cache = {}
+        self._pool_expand_cache = {}
+        self._mon_index_cache = None
         baks = self._sweep_baks(snap)
         backup = snap.persist(self.history_dir)
         self._prune_history()
@@ -939,10 +1129,15 @@ class AppState:
             def snap(text):
                 out = {}
                 for t in FRLIB.read_trainers(text):
-                    out[t["symbol"]] = (t["monSet"], tuple(t["members"]),
-                                        t["pool"], t["name"])
+                    out[t["symbol"]] = (tuple(t["poolIds"]), t["monSet"],
+                                        tuple(t["members"]), t["pool"], t["name"])
                 return out
             a, b = snap(old_text), snap(new_text)
+        elif rel == FRLIB.POOLS_FILE:
+            a = {p["name"]: tuple(p["members"])
+                 for p in FRLIB.read_array_pools(old_text)}
+            b = {p["name"]: tuple(p["members"])
+                 for p in FRLIB.read_array_pools(new_text)}
         else:
             a = {p["name"]: tuple(p["members"]) for p in FRLIB.read_pools(old_text)}
             b = {p["name"]: tuple(p["members"]) for p in FRLIB.read_pools(new_text)}
@@ -972,6 +1167,8 @@ class AppState:
                 raise NativeError("%s（已回滚 %d 个文件）" % (exc, restored))
             raise NativeError(str(exc))
         self._frontier_cache = {}
+        self._pool_expand_cache = {}
+        self._mon_index_cache = None
         baks = self._sweep_baks(snap)
         backup = snap.persist(self.history_dir)
         self._prune_history()
@@ -1002,6 +1199,11 @@ class AppState:
         block = next((x for x in mons if x["symbol"] == symbol), None)
         if block is None:
             raise NativeError("找不到开拓区宝可梦 %s" % symbol)
+        old_view = FRLIB.mon_view(block)
+        if "moves" in clean:
+            new_moves = FRLIB.parse_moves(clean["moves"])
+            self._check_legal_moves(old_view["species"], new_moves,
+                                    original=old_view["moves"])
         ability = clean.get("ability")
         if ability:
             species = FRLIB.mon_view(block)["species"]
@@ -1014,18 +1216,28 @@ class AppState:
         new_text = FRLIB.apply_mon_changes(text, symbol, clean)
         return self._frontier_write(FRLIB.MONS_FILE, symbol, new_text, "mons")
 
-    def save_frontier_trainer(self, symbol: str, members) -> dict:
+    def save_frontier_trainer(self, symbol: str, pool_ids) -> dict:
+        """新版训练家用 6 个池引用（.poolIds）代替旧的 monSet。"""
         import frontier as FRLIB
         text, _ = self._frontier_cached(FRLIB.TRAINERS_FILE)
-        new_text = FRLIB.apply_trainer_inline(text, symbol, members)
+        pools_text, _ = self._frontier_cached(FRLIB.POOLS_FILE)
+        count = FRLIB.read_pool_count(pools_text)
+        new_text = FRLIB.apply_trainer_pool_ids(text, symbol, pool_ids,
+                                                pool_count=count or None)
         return self._frontier_write(FRLIB.TRAINERS_FILE, symbol, new_text,
                                     "trainers")
 
     def save_frontier_pool(self, name: str, members) -> dict:
         import frontier as FRLIB
-        text, _ = self._frontier_cached(FRLIB.POOLS_FILE)
-        new_text = FRLIB.format_pool(text, name, members)
-        return self._frontier_write(FRLIB.POOLS_FILE, name, new_text, "pools")
+        if name.startswith("sFrontierPool_"):
+            rel = FRLIB.POOLS_FILE
+            text, _ = self._frontier_cached(rel)
+            new_text = FRLIB.format_array_pool(text, name, members)
+        else:
+            rel = FRLIB.POOL_MACROS_FILE
+            text, _ = self._frontier_cached(rel)
+            new_text = FRLIB.format_pool(text, name, members)
+        return self._frontier_write(rel, name, new_text, "pools")
 
     # ------------------------------------------------------ 普通训练家
     TRAINER_CONST_H = "include/constants/trainers.h"
@@ -1247,6 +1459,13 @@ class AppState:
                 "moves": moves,
             })
 
+        old_doc = TR.trainer_view(block)
+        old_moves = set()
+        for mon in old_doc["mons"]:
+            old_moves |= set(mon["moves"])
+        for mon in cleaned_mons:
+            self._check_legal_moves(mon["species"], mon["moves"],
+                                    original=old_moves)
         new_text = TR.apply_trainer(text, symbol, clean, cleaned_mons)
         if new_text == text:
             return {"ok": True, "skipped": True, "message": "没有改动"}
@@ -1288,6 +1507,171 @@ class AppState:
             raise NativeError("改动后找不到 %s，已中止" % symbol)
         if target["unknown"]:
             raise NativeError("改动后的 %s 里有无法解析的行，已中止" % symbol)
+
+    # ---------------------------------------------------------- 招式
+    MOVES_ENUM_H = "include/constants/battle_move_effects.h"
+    MOVE_STRUCT_H = "include/move.h"
+    TYPES_ENUM_H = "include/constants/pokemon.h"
+    TARGET_ENUM_H = "include/constants/battle.h"
+
+    TARGET_CN = {
+        "TARGET_NONE": "无目标", "TARGET_SELECTED": "选择目标",
+        "TARGET_SMART": "智能选择", "TARGET_DEPENDS": "视情况而定",
+        "TARGET_OPPONENT": "对手（随机）", "TARGET_RANDOM": "随机目标",
+        "TARGET_BOTH": "对方全体", "TARGET_USER": "自身",
+        "TARGET_ALLY": "我方单体", "TARGET_USER_AND_ALLY": "自身与我方单体",
+        "TARGET_USER_OR_ALLY": "自身或我方单体", "TARGET_FOES_AND_ALLY": "全场（含我方）",
+        "TARGET_FIELD": "全场场地", "TARGET_OPPONENTS_FIELD": "对方场地",
+        "TARGET_ALL_BATTLERS": "全部场上宝可梦",
+    }
+
+    def _enum_block_members(self, rel: str, enum_name: str) -> list:
+        text = self._read_project_text(rel)
+        m = re.search(r'enum\b[^{;]*?\b%s\s*\{(.*?)\}' % enum_name, text, re.S)
+        if not m:
+            return []
+        body = m.group(1)
+        body = re.sub(r"//[^\n]*", "", body)
+        seen, out = set(), []
+        for sym in re.findall(r'\b([A-Z][A-Z0-9_]+)\b', body):
+            if sym not in seen:
+                seen.add(sym)
+                out.append(sym)
+        return out
+
+    def moves_refs(self) -> dict:
+        cached = getattr(self, "_moves_refs_cache", None)
+        if cached is not None:
+            return cached
+        effects = [{"v": s, "label": s.replace("EFFECT_", "")}
+                   for s in self._enum_block_members(self.MOVES_ENUM_H,
+                                                     "BattleMoveEffects")]
+        types = [{"v": s, "label": s.replace("TYPE_", "")}
+                 for s in self._enum_block_members(self.TYPES_ENUM_H, "Type")]
+        categories = [{"v": s, "label": {"DAMAGE_CATEGORY_PHYSICAL": "物理",
+                                          "DAMAGE_CATEGORY_SPECIAL": "特殊",
+                                          "DAMAGE_CATEGORY_STATUS": "变化"}.get(
+            s, s.replace("DAMAGE_CATEGORY_", ""))}
+                      for s in self._enum_block_members(self.TYPES_ENUM_H,
+                                                        "DamageCategory")]
+        targets = [{"v": s, "label": "%s（%s）" % (self.TARGET_CN.get(
+            s, ""), s.replace("TARGET_", "")) if s in self.TARGET_CN else s}
+            for s in self._enum_block_members(self.TARGET_ENUM_H, "MoveTarget")]
+        refs = {"effects": effects, "types": types,
+                "categories": categories, "targets": targets}
+        self._moves_refs_cache = refs
+        return refs
+
+    def _moves_cached(self):
+        import moves as MV
+        path = os.path.join(self.project, MV.MOVES_FILE)
+        stat = os.stat(path)
+        key = (stat.st_mtime_ns, stat.st_size)
+        hit = getattr(self, "_moves_cache", None)
+        if hit and hit[0] == key:
+            return hit[1], hit[2], hit[3]
+        with open(path, "rb") as fh:
+            text = fh.read().decode("utf-8")
+        blocks = MV.read_moves(text)
+        self._moves_cache = (key, text, blocks, path)
+        return text, blocks, path
+
+    def moves_state(self) -> dict:
+        import moves as MV
+        _, blocks, _ = self._moves_cached()
+        items = []
+        for b in blocks:
+            view = MV.move_view(b)
+            items.append({
+                "symbol": b["symbol"], "name": view["name"],
+                "type": view["enums"]["type"],
+                "category": view["enums"]["category"],
+                "power": view["numbers"]["power"],
+                "accuracy": view["numbers"]["accuracy"],
+                "pp": view["numbers"]["pp"],
+                "effect": view["enums"]["effect"],
+            })
+        return {"moves": items, "refs": self.moves_refs(),
+                "flags": [{"key": k, "group": g, "label": l}
+                          for k, g, l in self.move_flag_fields()]}
+
+    def move_flag_fields(self) -> list:
+        """结构体里的全部 1 位标记字段（新加的会自动出现在「自定义」组）。"""
+        cached = getattr(self, "_move_flags_cache", None)
+        if cached is not None:
+            return cached
+        import moves as MV
+        fields = MV.discover_flags(self._read_project_text(self.MOVE_STRUCT_H))
+        self._move_flags_cache = fields
+        return fields
+
+    def move_doc(self, symbol: str) -> dict:
+        import moves as MV
+        _, blocks, path = self._moves_cached()
+        b = next((x for x in blocks if x["symbol"] == symbol), None)
+        if b is None:
+            raise NativeError("找不到招式 %s" % symbol)
+        view = MV.move_view(b)
+        view["file"] = os.path.relpath(path, self.project)
+        return view
+
+    def save_move(self, symbol: str, changes: dict) -> dict:
+        import moves as MV
+        text, blocks, path = self._moves_cached()
+        block = next((x for x in blocks if x["symbol"] == symbol), None)
+        if block is None:
+            raise NativeError("找不到招式 %s" % symbol)
+        allowed_flags = {key for key, _g, _l in self.move_flag_fields()}
+        try:
+            clean = MV.validate_changes(changes, allowed_flags)
+        except ValueError as exc:
+            raise NativeError(str(exc))
+        refs = self.moves_refs()
+        checks = {
+            "effect": {x["v"] for x in refs["effects"]},
+            "type": {x["v"] for x in refs["types"]},
+            "category": {x["v"] for x in refs["categories"]},
+            "target": {x["v"] for x in refs["targets"]},
+        }
+        for key, allowed in checks.items():
+            if key in clean and clean[key] not in allowed:
+                raise NativeError("未知的 %s: %s" % (key, clean[key]))
+        new_text = MV.apply_changes(text, symbol, clean,
+                                    allowed_flags=allowed_flags)
+        if new_text == text:
+            return {"ok": True, "skipped": True, "message": "没有改动"}
+        self._move_guard(text, new_text, symbol)
+        snap = safety.Snapshot(self.project, files=[path])
+        try:
+            tmp = path + ".ued.tmp"
+            with open(tmp, "wb") as fh:
+                fh.write(new_text.encode("utf-8"))
+            os.replace(tmp, path)
+        except Exception as exc:
+            restored = snap.restore()
+            if restored:
+                raise NativeError("%s（已回滚 %d 个文件）" % (exc, restored))
+            raise NativeError(str(exc))
+        self._moves_cache = None
+        baks = self._sweep_baks(snap)
+        backup = snap.persist(self.history_dir)
+        self._prune_history()
+        return {"ok": True, "symbol": symbol, "cleanedBaks": baks,
+                "changedFiles": [os.path.relpath(path, self.project)],
+                "backup": os.path.basename(backup), "warnings": []}
+
+    def _move_guard(self, old_text: str, new_text: str, symbol: str):
+        import moves as MV
+        old_blocks = MV.read_moves(old_text)
+        new_blocks = MV.read_moves(new_text)
+        if [b["symbol"] for b in old_blocks] != [b["symbol"] for b in new_blocks]:
+            raise NativeError("招式列表发生变化，已中止")
+        old_map = {b["symbol"]: b for b in old_blocks}
+        for block in new_blocks:
+            if block["symbol"] == symbol:
+                continue
+            if MV.move_view(block) != MV.move_view(old_map[block["symbol"]]):
+                raise NativeError("改动波及了其它招式 %s，已中止" % block["symbol"])
 
     def check(self) -> dict:
         with STATE_LOCK:
@@ -1453,6 +1837,18 @@ class Handler(BaseHTTPRequestHandler):
             if not name:
                 return self._error("缺少 name")
             return self._json({"ok": True, "pool": STATE.frontier_pool(name)})
+        if path == "/api/species/moves":
+            species = (query.get("species") or [""])[0]
+            if not re.match(r'^SPECIES_[A-Z0-9_]+$', species):
+                return self._error("缺少 species")
+            return self._json({"ok": True, "legal": STATE.species_moves(species)})
+        if path == "/api/moves/state":
+            return self._json({"ok": True, "moves": STATE.moves_state()})
+        if path == "/api/move":
+            symbol = (query.get("symbol") or [""])[0]
+            if not symbol:
+                return self._error("缺少 symbol")
+            return self._json({"ok": True, "move": STATE.move_doc(symbol)})
         if path == "/api/trainers/state":
             return self._json({"ok": True, "trainers": STATE.trainers_state()})
         if path == "/api/trainer":
@@ -1493,12 +1889,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(STATE.save_frontier_mon(
                     ident, body.get("changes") or {}))
             if kind == "trainer":
-                return self._json(STATE.save_frontier_trainer(
-                    ident, body.get("members") or []))
+                ids = body.get("poolIds")
+                if ids is None:
+                    return self._error("训练家现在用 poolIds（6 个池号），"
+                                       "请刷新页面后重试")
+                return self._json(STATE.save_frontier_trainer(ident, ids))
             if kind == "pool":
                 return self._json(STATE.save_frontier_pool(
                     ident, body.get("members") or []))
             return self._error("未知 kind %s" % kind)
+        if path == "/api/move/save":
+            symbol = body.get("symbol") or ""
+            if not symbol:
+                return self._error("缺少 symbol")
+            return self._json(STATE.save_move(symbol, body.get("changes") or {}))
         if path == "/api/trainer/save":
             symbol = body.get("symbol") or ""
             if not symbol:

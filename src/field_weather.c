@@ -225,8 +225,22 @@ void StartWeather(void)
     }
 }
 
+// Keeps weather indices inside sWeatherFuncs bounds. Debug menu, scripts and
+// save data can pass ids with no implementation in sWeatherFuncs (e.g. the
+// aggregate WEATHER_FOG or WEATHER_ABNORMAL); indexing the table with one of
+// those reads past its end and calls garbage as a function pointer, crashing
+// the game.
+static u8 SanitizeWeather(u8 weather)
+{
+    if (weather >= ARRAY_COUNT(sWeatherFuncs))
+        return WEATHER_NONE;
+    return weather;
+}
+
 void SetNextWeather(u8 weather)
 {
+    weather = SanitizeWeather(weather);
+
     if (weather != WEATHER_RAIN && weather != WEATHER_RAIN_THUNDERSTORM && weather != WEATHER_DOWNPOUR)
     {
         PlayRainStoppingSoundEffect();
@@ -260,6 +274,7 @@ static void UpdateWeatherForms(void)
 
 void SetCurrentAndNextWeather(u8 weather)
 {
+    weather = SanitizeWeather(weather);
     PlayRainStoppingSoundEffect();
     gWeatherPtr->currWeather = weather;
     gWeatherPtr->nextWeather = weather;
@@ -268,6 +283,7 @@ void SetCurrentAndNextWeather(u8 weather)
 
 void SetCurrentAndNextWeatherNoDelay(u8 weather)
 {
+    weather = SanitizeWeather(weather);
     PlayRainStoppingSoundEffect();
     gWeatherPtr->currWeather = weather;
     gWeatherPtr->nextWeather = weather;

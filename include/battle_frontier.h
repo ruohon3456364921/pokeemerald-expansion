@@ -3,6 +3,10 @@
 
 #include "data.h"
 
+// Number of archetype pools each trainer references. A pool id may be
+// repeated; the generated party still never repeats a species.
+#define FRONTIER_POOL_REFS 6
+
 struct BattleFrontierTrainer
 {
     u8 facilityClass;
@@ -11,7 +15,8 @@ struct BattleFrontierTrainer
     u16 speechBefore[EASY_CHAT_BATTLE_WORDS_COUNT];
     u16 speechWin[EASY_CHAT_BATTLE_WORDS_COUNT];
     u16 speechLose[EASY_CHAT_BATTLE_WORDS_COUNT];
-    const u16 *monSet;
+    const u16 *monSet;              // Still used by the Battle Tents.
+    u8 poolIds[FRONTIER_POOL_REFS]; // Used by the Battle Frontier facilities.
 };
 
 // Temporary storage for monIds of the opponent team

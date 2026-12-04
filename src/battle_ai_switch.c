@@ -940,7 +940,6 @@ static bool32 CanIntimidateLowerOpponentAtk(enum BattlerId battler, enum Battler
 
     switch (abilityDef)
     {
-    case ABILITY_HYPER_CUTTER:
     case ABILITY_CLEAR_BODY:
     case ABILITY_FULL_METAL_BODY:
     case ABILITY_WHITE_SMOKE:

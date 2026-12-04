@@ -5174,6 +5174,14 @@ BattleScript_CuteCharmActivates::
 	call BattleScript_TryDestinyKnotTarget
 	return
 
+BattleScript_RivalryInfatuates::
+	waitstate
+	call BattleScript_AbilityPopUp
+	volatileanimation BS_TARGET, VOLATILE_INFATUATION
+	printstring STRINGID_RIVALRYINFATUATES
+	waitmessage B_WAIT_TIME_LONG
+	return
+
 BattleScript_AbilityStatusEffect::
 	waitstate
 	call BattleScript_AbilityPopUp

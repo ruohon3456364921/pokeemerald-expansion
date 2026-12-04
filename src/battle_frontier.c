@@ -20,6 +20,7 @@
 #include "constants/abilities.h"
 #include "constants/battle_frontier.h"
 #include "constants/battle_frontier_mons.h"
+#include "data/battle_frontier/battle_frontier_pools.h"
 
 static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCount);
 
@@ -199,21 +200,52 @@ void FillFrontierTrainersParties(u8 monsCount)
     FillTrainerParty(TRAINER_BATTLE_PARAM.opponentB, B_TRAINER_OPPONENT_B, monsCount);
 }
 
+static u8 GetFrontierPoolSize(const u16 *pool)
+{
+    u8 size = 0;
+
+    while (pool[size] != POOL_EMPTY)
+        size++;
+
+    return size;
+}
+
+// Returns TRUE if monId may still be added to this party (legal level for
+// high-tier mons, and no duplicate species / held item / exact mon id).
+static bool8 IsFrontierMonUsable(u16 monId, u8 level, const u16 *chosenMonIndices, u8 count, enum BattleTrainer trainer)
+{
+    s32 j;
+
+    if ((level == FRONTIER_MAX_LEVEL_50 || level == 20) && monId > FRONTIER_MONS_HIGH_TIER)
+        return FALSE;
+
+    for (j = 0; j < count; j++)
+    {
+        if (GetMonData(&gParties[trainer][j], MON_DATA_SPECIES) == gFacilityTrainerMons[monId].species)
+            return FALSE;
+        if (GetMonData(&gParties[trainer][j], MON_DATA_HELD_ITEM) != ITEM_NONE
+         && GetMonData(&gParties[trainer][j], MON_DATA_HELD_ITEM) == gFacilityTrainerMons[monId].heldItem)
+            return FALSE;
+        if (chosenMonIndices[j] == monId)
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
 static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCount)
 {
-    s32 i, j;
+    s32 i;
     u16 chosenMonIndices[MAX_FRONTIER_PARTY_SIZE];
     u8 level = SetFacilityPtrsGetLevel();
     u8 fixedIV = 0;
-    u8 bfMonCount;
-    const u16 *monSet = NULL;
+    u8 retry;
     u32 otID = 0;
 
     if (trainerId < FRONTIER_TRAINERS_COUNT)
     {
         // Normal battle frontier trainer.
         fixedIV = GetFrontierTrainerFixedIvs(trainerId);
-        monSet = gFacilityTrainers[trainerId].monSet;
     }
     else if (trainerId == TRAINER_EREADER)
     {
@@ -231,12 +263,12 @@ static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCo
     else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
     {
         // Record mixed player.
-        for (j = 0, i = 0; i < monCount; j++, i++)
+        for (retry = 0, i = 0; i < monCount; retry++, i++)
         {
-            if (gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[j].species != SPECIES_NONE
-                && gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[j].level <= level)
+            if (gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[retry].species != SPECIES_NONE
+                && gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[retry].level <= level)
             {
-                CreateBattleTowerMon_HandleLevel(&gParties[trainer][i], &gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[j], FALSE);
+                CreateBattleTowerMon_HandleLevel(&gParties[trainer][i], &gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[retry], FALSE);
             }
         }
         return;
@@ -249,59 +281,62 @@ static void FillTrainerParty(u16 trainerId, enum BattleTrainer trainer, u8 monCo
         return;
     }
 
-    // Regular battle frontier trainer.
-    // Attempt to fill the trainer's party with random Pokémon until 3 have been
-    // successfully chosen. The trainer's party may not have duplicate Pokémon species
-    // or duplicate held items.
-    for (bfMonCount = 0; monSet[bfMonCount] != 0xFFFF; bfMonCount++)
-        ;
+    // Regular battle frontier trainer. For every party slot, pick one pool out
+    // of the trainer's FRONTIER_POOL_REFS references (a reference may repeat),
+    // then draw a single mon from that pool. If the trainer's pools are empty
+    // or exhausted, fall back to any non-empty pool.
     i = 0;
     otID = Random32();
     while (i != monCount)
     {
-        u16 monId = monSet[Random() % bfMonCount];
+        const u8 *poolIds = gFacilityTrainers[trainerId].poolIds;
+        u16 monId = 0xFFFF;
+        bool8 found = FALSE;
 
-        // "High tier" Pokémon are only allowed on open level mode
-        // 20 is not a possible value for level here
-        if ((level == FRONTIER_MAX_LEVEL_50 || level == 20) && monId > FRONTIER_MONS_HIGH_TIER)
-            continue;
-
-        // Ensure this Pokémon species isn't a duplicate.
-        for (j = 0; j < i; j++)
+        for (retry = 0; retry < FRONTIER_POOL_CHOOSE_RETRIES; retry++)
         {
-            if (GetMonData(&gParties[trainer][j], MON_DATA_SPECIES) == gFacilityTrainerMons[monId].species)
-                break;
-        }
-        if (j != i)
-            continue;
+            const u16 *pool = sFrontierPools[poolIds[Random() % FRONTIER_POOL_REFS]];
+            u8 poolSize;
 
-        // Ensure this Pokemon's held item isn't a duplicate.
-        for (j = 0; j < i; j++)
-        {
-            if (GetMonData(&gParties[trainer][j], MON_DATA_HELD_ITEM) != ITEM_NONE
-             && GetMonData(&gParties[trainer][j], MON_DATA_HELD_ITEM) == gFacilityTrainerMons[monId].heldItem)
-                break;
-        }
-        if (j != i)
-            continue;
+            if (pool[0] == POOL_EMPTY)
+                continue;
 
-        // Ensure this exact Pokémon index isn't a duplicate. This check doesn't seem necessary
-        // because the species and held items were already checked directly above.
-        for (j = 0; j < i; j++)
-        {
-            if (chosenMonIndices[j] == monId)
+            poolSize = GetFrontierPoolSize(pool);
+            monId = pool[Random() % poolSize];
+
+            if (IsFrontierMonUsable(monId, level, chosenMonIndices, i, trainer))
+            {
+                found = TRUE;
                 break;
+            }
         }
-        if (j != i)
-            continue;
+
+        if (!found)
+        {
+            for (retry = 0; retry < FRONTIER_POOL_FALLBACK_RETRIES; retry++)
+            {
+                const u16 *pool = sFrontierPools[Random() % FRONTIER_POOL_COUNT];
+                u8 poolSize;
+
+                if (pool[0] == POOL_EMPTY)
+                    continue;
+
+                poolSize = GetFrontierPoolSize(pool);
+                monId = pool[Random() % poolSize];
+
+                if (IsFrontierMonUsable(monId, level, chosenMonIndices, i, trainer))
+                {
+                    found = TRUE;
+                    break;
+                }
+            }
+        }
+
+        if (!found)
+            break;
 
         chosenMonIndices[i] = monId;
-
-        // Place the chosen Pokémon into the trainer's party.
         CreateFacilityMon(&gFacilityTrainerMons[monId], level, fixedIV, otID, 0, &gParties[trainer][i]);
-
-        // The Pokémon was successfully added to the trainer's party, so it's safe to move on to
-        // the next party slot.
         i++;
     }
 }

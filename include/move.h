@@ -136,6 +136,9 @@ struct MoveInfo
     bool32 slicingMove:1;
     bool32 healingMove:1;
     bool32 minimizeDoubleDamage:1;
+    bool32 hammerMove:1;
+    bool32 EnergyMove:1;
+    bool32 DrillMove:1;
     // end of word
     bool32 ignoresTargetAbility:1;
     bool32 ignoresTargetDefenseEvasionStages:1;
@@ -154,7 +157,7 @@ struct MoveInfo
     bool32 alwaysHitsOnSameType:1; // Always hits if user is of same type as move
     bool32 noAffectOnSameTypeTarget:1; // Fails if target is of same type as move
     bool32 accDecreaseIfUserNotSameType:1; // Accuracy is increased by 10% if user is of same type as move
-    bool32 padding1:15;
+    bool32 padding1:12;
     // end of word
 
     // Ban flags
@@ -419,6 +422,21 @@ static inline bool32 IsWindMove(enum Move moveId)
 static inline bool32 IsSlicingMove(enum Move moveId)
 {
     return gMovesInfo[SanitizeMoveId(moveId)].slicingMove;
+}
+
+static inline bool32 IsDrillMove(enum Move moveId)
+{
+    return gMovesInfo[SanitizeMoveId(moveId)].DrillMove;
+}
+
+static inline bool32 IsHammerMove(enum Move moveId)
+{
+    return gMovesInfo[SanitizeMoveId(moveId)].hammerMove;
+}
+
+static inline bool32 IsEnergyMove(enum Move moveId)
+{
+    return gMovesInfo[SanitizeMoveId(moveId)].EnergyMove;
 }
 
 static inline bool32 IsHealingMove(enum Move moveId)

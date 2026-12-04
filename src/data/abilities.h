@@ -13,7 +13,7 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     {
         .name = _("恶臭"),
         .description = COMPOUND_STRING("释放臭味，有时会使对手畏缩"),
-        .aiRating = 1,
+        .aiRating = 4,
     },
 
     [ABILITY_DRIZZLE] =
@@ -398,9 +398,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_HYPER_CUTTER] =
     {
         .name = _("怪力钳"),
-        .description = COMPOUND_STRING("不会被对手降低攻击"),
-        .aiRating = 3,
-        .breakable = TRUE,
+        .description = COMPOUND_STRING("锤类招式威力提高50%"),
+        .aiRating = 6,
     },
 
     [ABILITY_PICKUP] =
@@ -414,7 +413,7 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     {
         .name = _("懒惰"),
         .description = COMPOUND_STRING("休息时回复一半HP"),
-        .aiRating = 0,
+        .aiRating = 4,
         .cantBeOverwritten = TRUE,
     },
 
@@ -599,8 +598,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_RIVALRY] =
     {
         .name = _("斗争心"),
-        .description = COMPOUND_STRING("对同性别对手变强反之变弱"),
-        .aiRating = 1,
+        .description = COMPOUND_STRING("同性增伤，异性减伤并着迷"),
+        .aiRating = 7,
     },
 
     [ABILITY_STEADFAST] =
@@ -723,7 +722,7 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     {
         .name = _("一般皮肤"),
         .description = COMPOUND_STRING("招式变为一般属性并强化"),
-        .aiRating = -1,
+        .aiRating = 6,
     },
 
     [ABILITY_SNIPER] =
@@ -1279,8 +1278,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_MAGICIAN] =
     {
         .name = _("魔术师"),
-        .description = COMPOUND_STRING("夺走被自己击中对手的道具"),
-        .aiRating = 3,
+        .description = COMPOUND_STRING("夺道具并强化能量招式"),
+        .aiRating = 6,
     },
 
     [ABILITY_BULLETPROOF] =
@@ -2424,7 +2423,8 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
     [ABILITY_PIERCING_DRILL] =
     {
         .name = _("贯穿钻"),
-        .description = COMPOUND_STRING("接触招式可以无视守护效果"),
+        .description = COMPOUND_STRING("钻类招式威力提高50%"),
+        .aiRating = 6,
     },
 
     [ABILITY_DRAGONIZE] =

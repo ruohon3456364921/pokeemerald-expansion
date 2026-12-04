@@ -827,8 +827,6 @@ static bool32 AbilityPreventsSpecificStatDrop(enum Ability ability, enum Stat st
     case ABILITY_KEEN_EYE:
     case ABILITY_MINDS_EYE:
         return stat == STAT_ACC;
-    case ABILITY_HYPER_CUTTER:
-        return stat == STAT_ATK;
     case ABILITY_BIG_PECKS:
         return stat == STAT_DEF;
     default:

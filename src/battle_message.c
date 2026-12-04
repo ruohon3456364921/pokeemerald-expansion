@@ -681,6 +681,7 @@ const u8 *const gBattleStringsTable[STRINGID_COUNT] =
     [STRINGID_PRESSUREFLINCH]                       = COMPOUND_STRING("由于强大的压迫感，\n{B_ATK_NAME_WITH_PREFIX}畏缩了！"),
     [STRINGID_BONDPOWERHELDON]                      = COMPOUND_STRING("由于强大的羁绊，\n{B_ATK_NAME_WITH_PREFIX}撑了下来！"),
     [STRINGID_BONDPOWEREXHAUSTED]                   = COMPOUND_STRING("{B_ATK_NAME_WITH_PREFIX}精疲力尽，\n失去了战斗能力！"),
+    [STRINGID_RIVALRYINFATUATES]                    = COMPOUND_STRING("{B_DEF_NAME_WITH_PREFIX}因{B_ATK_NAME_WITH_PREFIX}的\n{B_ATK_ABILITY}而着迷了！"),
     [STRINGID_DARKAURAENTERS]                       = COMPOUND_STRING("{B_SCR_NAME_WITH_PREFIX}\n正在释放暗黑气场！"),
     [STRINGID_FAIRYAURAENTERS]                      = COMPOUND_STRING("{B_SCR_NAME_WITH_PREFIX}\n正在释放妖精气场！"),
     [STRINGID_AURABREAKENTERS]                      = COMPOUND_STRING("{B_SCR_NAME_WITH_PREFIX}\n压制了所有气场！"),

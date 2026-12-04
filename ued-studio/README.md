@@ -80,7 +80,19 @@ python "\/home/ruo/pokeemerald-expansion/ued-studio/app.py"
 - 蛋组、成长曲线、身体颜色、性别比例、携带道具、布尔开关（TRUE/FALSE）都是下拉；
 - 遇到无法解析的表达式（比如带宏的条件写法）会自动退回普通文本框，不会误改。
 
-### 招式编辑
+### 合法招式限制（训练家 / 开拓区）
+
+队伍编辑里的招式下拉只列**该物种能学的招式**：升级表 ∪ 蛋招表 ∪ 教学表
+（`all_learnables.json`）。没有独立招式表的形态（mega/gmax 等）自动回退到同族基础形态的表，
+界面上会注明用的是哪个形态的表。
+
+- 历史数据里已有的非法招式不会被打断：下拉里显示为「⚠ 不在合法列表，保留原值」，
+  不动它就能继续保存其它字段；
+- 只有**改成新招式**时才校验，后端在 `save_trainer` / `save_frontier_mon` /
+  `add_frontier_mon` 三处都做二次校验，非法值直接拒绝；
+- 新增一只宝可梦时默认物种是 Abra，切物种后招式下拉会自动换成新物种的合法列表。
+
+## 招式编辑
 
 「招式」标签页分三块，对应三个不同的数据源：
 
@@ -105,7 +117,26 @@ python "\/home/ruo/pokeemerald-expansion/ued-studio/app.py"
   避免只改到其中一个分支；
 - 原生库不会碰 `items.h`，所以这里完全不经过原生库，只做行级替换 + 快照 + 校验。
 
-### 普通 NPC 训练家
+#### 新增一个招式标记（例如「锤类」）
+
+编辑器的标记列表是**从 `include/move.h` 的 `struct MoveInfo` 自动发现**的（只取结构体顶层、
+排除 padding 与 union 内部字段），所以加完字段重启后端就会出现在「自定义（结构体新增）」组：
+
+1. 在 `struct MoveInfo` 里占一个 padding 空位，别让位域溢出到新 word：
+   ```c
+   bool32 hammerMove:1;
+   bool32 padding1:14;   // 原来是 padding1:15
+   ```
+2. 想让它在战斗里有效果，还要在消费处判断，例如特性/道具判定里
+   `if (gMovesInfo[move].hammerMove) ...`；AI 相关的判定也要在 `battle_ai_util.c` 等处同步。
+3. 重启后端（关掉命令行窗口再双击 `run.bat`），招式页的标记区会多出「锤类」的勾选项；
+   想给它中文名/换分组，在 `ued-studio/moves.py` 的 `BOOL_FIELDS` 里加一行即可（可选）。
+4. 重新 `make` 编译。
+
+> 实测：当前结构体解析出 51 个标记（与手工表完全一致，`union` 里的 `hitsBothFoes` 被正确排除）；
+> 模拟给结构体加 `bool32 hammerMove:1;` 后自动变成 52 个并归入自定义组。
+
+## 普通 NPC 训练家
 
 第四个模式「训练家」直接编辑 `src/data/trainers.party`（855 人，`trainers.h` 是它的生成物，
 由 `trainerproc` 在 make 时产出，工具不碰）。
@@ -126,24 +157,27 @@ python "\/home/ruo/pokeemerald-expansion/ued-studio/app.py"
 
 ## 对战开拓区
 
-左侧第三个模式「开拓区」对应三份数据，恰好是开拓区战斗力的全部来源：
+左侧第三个模式「开拓区」对应新版池系统（`FRONTIER_POOL_REFS = 6` + 32 个池）：
 
 | 子标签 | 文件 | 数量 | 可改什么 |
 | --- | --- | --- | --- |
-| 宝可梦 | `src/data/battle_frontier/battle_frontier_mons.h` | 882 | 物种、4 个招式、持有物、性格、球种、六项努力值 |
-| 训练家 | `src/data/battle_frontier/battle_frontier_trainers.h` | 300 | 队伍成员（增 / 删 / 换 / 调序） |
-| 池 | `src/data/battle_frontier/battle_frontier_trainer_mons.h` | 110 | 共用池的成员列表 |
+| 宝可梦 | `src/data/battle_frontier/battle_frontier_mons.h` | 883 | 物种、4 个招式、持有物、性格、球种、六项努力值 |
+| 训练家 | `src/data/battle_frontier/battle_frontier_trainers.h` | 300 | 6 个池引用 `.poolIds`（0-31，可重复引用同一池） |
+| 池 | `src/data/battle_frontier/battle_frontier_pools.h` | 32 | 每个 `sFrontierPool_XX[]` 的成员；空池写 `POOL_EMPTY` |
+| 池宏 | `src/data/battle_frontier/battle_frontier_trainer_mons.h` | 3 | 池 0-2 引用的 `FRONTIER_MONS_*` 宏（战斗帐篷也用它） |
 
 要点：
 
-- 训练家的 `.monSet` 有三种写法：引用共用池、引用参数宏（如
-  `FRONTIER_MONS_PSYCHIC_2(LATIOS, ARTICUNO, ...)`）、直接内联列表。
-  前两种在界面上会把展开后的队伍列出来；一旦改动，这名训练家就变成独立的内联列表
-  （其它训练家不受影响，宏本身也不动）。
-- 池宏里的嵌套宏（如 `FRONTIER_MONS_YOUNGSTER_LASS_2_NO_DUGTRIO`）显示为锁定行，
-  只能整体保留，不能单独删。
+- 训练家不再各自绑定一个宝可梦池，而是 `.monSet` 换成了 `.poolIds = {0, 1, 2, 0, 1, 2}`。
+  开战时从这 6 个引用里随机挑池、每池抽 1 只，种类 / 持有物 / 同一只不会重复。
+  界面上逐个改池号，并实时显示「去重后能抽到多少种」。
+- 池成员用 `FRONTIER_MON_*`；空池是 `static const u16 sFrontierPool_XX[] = { POOL_EMPTY };`，
+  抽取时会被跳过；6 个引用全空时走全局兜底，不会出空队。
+- 池 0-2 的内容仍是整条宏（如 `FRONTIER_MONS_YOUNGSTER_LASS_1`），在池页显示为锁定行，
+  要改里面的成员请到「池宏」里改。
+- 50 级模式会跳过编号 > `FRONTIER_MONS_HIGH_TIER`（849）的宝可梦；池页面会提示有多少只会被跳过。
 - 努力值是 `TRAINER_PARTY_EVS(hp, atk, def, spa, spd, spe)`，界面上显示六项合计
-  （超过 510 会标红）；性格、球种、道具都从中下拉里选，写回时保持原有缩进与逗号。
+  （超过 510 会标红）；性格、球种、道具都从下拉里选，写回时保持原有缩进与逗号。
 - 等级和个体值不在这些文件里：开拓区按设施规则在 `frontier_util.c` 里动态决定
   （`CreateFacilityMon(fmon, level, fixedIV, ...)`），要改得动那个函数。
 - 写盘同样先做快照 + 「只准目标条目变」校验，最后还能「撤销上次保存」。
@@ -176,8 +210,8 @@ python "\/home/ruo/pokeemerald-expansion/ued-studio/app.py"
 | --- | --- | --- |
 | 物种编辑 | 有 | 有 |
 | 道具编辑 | 有 | 有（不经过原生库） |
-| 开拓区宝可梦 / 训练家 / 池 | 有 | 有（882 / 300 / 110 条） |
-| 普通 NPC 训练家（`trainers.party`） | 有 | 暂未做（数据源已勘察，见 `docs/trainers-design.md`） |
+| 开拓区宝可梦 / 训练家 / 池 | 有 | 有（883 / 300 / 32 池 + 3 宏） |
+| 普通 NPC 训练家（`trainers.party`） | 有 | 有（855 个块） |
 | 新增物种 | 不支持 | 不支持（原生层不支持） |
 | 招式表编辑 | 有 | 暂未做 |
 | 保存安全 | 无校验 | 快照 + 校验 + 回滚 + 撤销 |
@@ -192,7 +226,7 @@ ued-studio/
   safety.py          块解析、快照、校验、体检
   items.py           items.h 解析 / 行级改写
   learnsets.py       升级 / 蛋 / 教学招式读写
-  frontier.py        开拓区宝可梦、训练家、池宏读写
+  frontier.py        开拓区宝可梦、训练家池引用、数组池 / 池宏读写
   trainers.py        trainers.party 训练家队伍读写
   docs/              训练家编辑设计稿
   field_groups.json  字段 -> 分组映射
@@ -228,15 +262,17 @@ python app.py
 | 中文名字写入 | UTF-8 正确落盘 |
 | 撤销上次保存 | 精确恢复上一次改动前的内容 |
 | 全工程体检 | 1364 条目，当前 0 重复 |
-| 开拓区 882 / 300 / 110 条解析 | 全部成功，非可编辑条目 0 |
+| 开拓区 883 / 300 / 32 池 + 3 宏解析 | 全部成功，非可编辑条目 0 |
 | 训练家 855 个块往返重建 | 与原文逐字一致，0 处差异 |
 | 改一个训练家等级 | `trainers.party` 只改 1 行 |
 | 新增/删除队伍宝可梦 | 只增删对应行，其它块不动 |
 | 非法职业 / 非法 AI / 空名字 / 7 只队伍 | 全部拒绝，不写盘 |
 | 改完后 `make src/data/trainers.h` | `trainerproc` 生成成功 |
-| 110 个池按原成员回写 | 与原文逐字一致（含嵌套宏、对齐列、无 `-1` 收尾的池） |
+| 32 个数组池按原成员回写 | 与原文逐字一致（含整条宏、多行池、`POOL_EMPTY` 收尾） |
 | 改 1 只开拓区宝可梦 | `battle_frontier_mons.h` 只改 1 行，撤销后逐字还原 |
-| 把训练家从池拆成内联列表 | `battle_frontier_trainers.h` 只改 `.monSet` 那一行 |
+| 改训练家 6 个池引用 | `battle_frontier_trainers.h` 只改 `.poolIds` 那一行 |
+| 池号越界 / 少于 6 个 | 拒绝，不写盘 |
+| 填一个池 / 清空一个池 | `battle_frontier_pools.h` 只改该池，其余 31 池逐字不变 |
 | 提交不存在的开拓区字段 / 空队伍 | 拒绝，不写盘 |
 
 ## 排查原工具时留下的工具

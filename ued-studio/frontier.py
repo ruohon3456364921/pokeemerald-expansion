@@ -12,13 +12,22 @@ import re
 
 MONS_FILE = "src/data/battle_frontier/battle_frontier_mons.h"
 TRAINERS_FILE = "src/data/battle_frontier/battle_frontier_trainers.h"
-POOLS_FILE = "src/data/battle_frontier/battle_frontier_trainer_mons.h"
+# 新版池系统：sFrontierPool_XX[] 数组 + sFrontierPools[] 指针表 + FRONTIER_POOL_COUNT
+POOLS_FILE = "src/data/battle_frontier/battle_frontier_pools.h"
+# 池 0-2 里引用的池宏（FRONTIER_MONS_*），以及战斗帐篷仍在用的宏
+POOL_MACROS_FILE = "src/data/battle_frontier/battle_frontier_trainer_mons.h"
 
 MON_START = re.compile(r'^\s*\[(FRONTIER_MON_[A-Z0-9_]+)\]\s*=\s*\{\s*$')
 TRAINER_START = re.compile(r'^\s*\[(FRONTIER_TRAINER_[A-Z0-9_]+)\]\s*=\s*\{\s*$')
 BLOCK_END = re.compile(r'^\s*\},\s*$')
 FIELD = re.compile(r'^(\s*)\.([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)(,?)\s*$')
 POOL_DEF = re.compile(r'^#define\s+(FRONTIER_MONS_[A-Z0-9_]+)\s*\\\s*$')
+# static const u16 sFrontierPool_03[] = { ... };  也可以是跨行写法
+# `= { ... }` 同行或 `=` 后换行再写 `{` 都要认
+ARRAY_POOL_DEF = re.compile(
+    r'^\s*static\s+const\s+u16\s+(sFrontierPool_(\d+))\[\]\s*=\s*(?:\{(.*))?$')
+POOL_COUNT_DEF = re.compile(r'^\s*#define\s+FRONTIER_POOL_COUNT\s+(\d+)')
+POOL_IDS_FIELD = re.compile(r'^\s*\.poolIds\s*=\s*\{([^}]*)\}')
 FUNC_POOL_DEF = re.compile(r'^#define\s+(FRONTIER_MONS_[A-Z0-9_]+)\s*\(([^)]*)\)\s*\\\s*$')
 POOL_LINE = re.compile(r'^\s*((?:-1)|(?:FRONTIER_MONS?_[A-Z0-9_]+))\s*,?\s*\\?\s*$')
 EV_RE = re.compile(r'TRAINER_PARTY_EVS\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,'
@@ -250,10 +259,25 @@ def read_trainers(text: str):
                 "facilityClass": (fm.get("facilityClass") or {}).get("value", ""),
                 "name": "", "pool": None, "monSet": None,
                 "monSetKind": None, "monSetLine": None,
-                "monSetIndent": "        ", "members": []}
+                "monSetIndent": "        ", "members": [],
+                "poolIds": [], "poolIdsRaw": None, "poolIdsLine": None,
+                "poolIdsIndent": "        "}
         if "trainerName" in fm:
             nm = NAME_RE.search(fm["trainerName"]["value"])
             item["name"] = nm.group(1) if nm else fm["trainerName"]["value"]
+        if "poolIds" in fm:
+            f = fm["poolIds"]
+            item["poolIdsLine"] = f["line"]
+            item["poolIdsIndent"] = f["indent"]
+            item["poolIdsRaw"] = f["value"]
+            toks = [x.strip() for x in f["value"].strip("{}\t ").split(",")
+                    if x.strip()]
+            try:
+                item["poolIds"] = [int(x, 0) for x in toks]
+            except ValueError:
+                item["poolIds"] = []
+            if item["monSetKind"] is None:
+                item["monSetKind"] = "poolIds"
         if "monSet" in fm:
             f = fm["monSet"]
             item["monSetLine"] = f["line"]
@@ -358,6 +382,119 @@ def format_pool(text: str, name: str, members) -> str:
     has_tail = lines[pool["end"]].strip() == "-1"
     lines[pool["start"]:pool["end"] + 1] = [head] + body + (["    -1"] if has_tail else [])
     return "\n".join(lines)
+
+
+# ------------------------------------------- 训练家池引用（.poolIds[6]）
+
+FRONTIER_POOL_REFS = 6
+
+
+def apply_trainer_pool_ids(text: str, symbol: str, ids, pool_count=None):
+    """把训练家的 6 个池引用写成 `        .poolIds = {a, b, c, d, e, f}`。"""
+    lines = split_lines(text)
+    t = next((x for x in read_trainers(text) if x["symbol"] == symbol), None)
+    if t is None:
+        raise KeyError("找不到开拓区训练家 %s" % symbol)
+    if t["poolIdsLine"] is None:
+        raise KeyError("%s 没有 poolIds 字段（旧格式已不再使用 monSet）" % symbol)
+    ids = [int(x) for x in (ids or [])]
+    if len(ids) != FRONTIER_POOL_REFS:
+        raise ValueError("必须给 %d 个池号（当前 %d 个）"
+                         % (FRONTIER_POOL_REFS, len(ids)))
+    for v in ids:
+        if v < 0:
+            raise ValueError("池号不能为负数: %d" % v)
+        if pool_count is not None and v >= pool_count:
+            raise ValueError("池号越界（0-%d）: %d" % (pool_count - 1, v))
+    raw = lines[t["poolIdsLine"]].rstrip()
+    trailing = "," if raw.endswith(",") else ""
+    lines[t["poolIdsLine"]] = "%s.poolIds = {%s}%s" % (
+        t["poolIdsIndent"], ", ".join(str(v) for v in ids), trailing)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------ 数组池（新版池系统）
+
+def read_pool_count(text: str) -> int:
+    for line in split_lines(text):
+        m = POOL_COUNT_DEF.match(line)
+        if m:
+            return int(m.group(1))
+    return 0
+
+
+def read_array_pools(text: str):
+    """`static const u16 sFrontierPool_XX[] = { ... };`（单行或跨行都支持）。"""
+    lines = split_lines(text)
+    out = []
+    i = 0
+    while i < len(lines):
+        m = ARRAY_POOL_DEF.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        name, num = m.group(1), int(m.group(2))
+        acc = (m.group(3) or "").split("//", 1)[0]
+        end = i
+        if "}" not in acc:
+            j = i + 1
+            while j < len(lines):
+                acc += " " + lines[j].split("//", 1)[0]
+                end = j
+                if "}" in lines[j]:
+                    break
+                j += 1
+            if end >= len(lines):
+                end = len(lines) - 1
+        body = acc.split("{", 1)[-1].split("}", 1)[0]
+        members = [tok for tok in re.findall(r'[A-Za-z_][A-Za-z0-9_]*', body)
+                   if tok != "POOL_EMPTY"]
+        out.append({"name": name, "id": num, "members": members,
+                    "start": i, "end": end, "kind": "array",
+                    "empty": not members})
+        i = end + 1
+    return out
+
+
+def format_array_pool(text: str, name: str, members) -> str:
+    """重写一个数组池；members 为空表示把它清成空池（POOL_EMPTY）。"""
+    lines = split_lines(text)
+    pool = next((p for p in read_array_pools(text) if p["name"] == name), None)
+    if pool is None:
+        raise KeyError("找不到池 %s" % name)
+    members = [str(m).strip() for m in (members or []) if str(m).strip()]
+    for m in members:
+        if not re.match(r'^FRONTIER_MONS?_[A-Z0-9_]+$', m):
+            raise ValueError("池成员必须是 FRONTIER_MON_XXX / FRONTIER_MONS_XXX: %r" % m)
+    if not members:
+        body = ["static const u16 %s[] = { POOL_EMPTY };" % name]
+    elif all(m.startswith("FRONTIER_MONS_") for m in members):
+        # 池 0-2 这种「整条宏」写法：宏自己以 -1 收尾，不能再补 POOL_EMPTY
+        body = ["static const u16 %s[] = { %s };" % (name, ", ".join(members))]
+    elif len(members) <= 3:
+        body = ["static const u16 %s[] = { %s, POOL_EMPTY };" % (name, ", ".join(members))]
+    else:
+        body = ["static const u16 %s[] =" % name, "{"]
+        body += ["    %s," % m for m in members]
+        body += ["    POOL_EMPTY,", "};"]
+    lines[pool["start"]:pool["end"] + 1] = body
+    return "\n".join(lines)
+
+
+def read_pool_refs(header_text: str, default: int = 6) -> int:
+    m = re.search(r'#define\s+FRONTIER_POOL_REFS\s+(\d+)', header_text)
+    return int(m.group(1)) if m else default
+
+
+def read_pool_members(text: str, name: str):
+    """按名字取成员：先查数组池，再查宏池（FRONTIER_MONS_*）。"""
+    for p in read_array_pools(text):
+        if p["name"] == name:
+            return p["members"]
+    for p in read_pools(text):
+        if p["name"] == name:
+            return p["members"]
+    return []
 
 
 # ------------------------------------------------- 函数式宏（带物种参数）
